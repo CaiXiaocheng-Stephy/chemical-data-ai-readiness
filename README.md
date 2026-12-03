@@ -23,6 +23,8 @@ The project does not aim to build a state-of-the-art molecular property predicto
 
 The current notebook covers data loading, schema inspection, missingness, duplicate checks, descriptive statistics, and target distributions. A written summary is available in [`docs/step01-data-audit.md`](docs/step01-data-audit.md).
 
+![Target availability and missing rates for the five polymer properties](figures/step01-target-availability.png)
+
 ## Dataset
 
 Step 01 uses the public training files from the completed Kaggle competition [NeurIPS Open Polymer Prediction 2025](https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025).
@@ -67,6 +69,10 @@ These observations are descriptive. They do not establish causality or model per
 ├── requirements.txt
 ├── docs/
 │   └── step01-data-audit.md
+├── figures/
+│   └── step01-target-availability.png
+├── src/
+│   └── make_step01_figure.py
 ├── step01/
 │   ├── 01-Dataset Overview.ipynb
 │   └── neurips-open-polymer-prediction-2025/
