@@ -1,0 +1,23 @@
+# Downloaded competition data
+step01/neurips-open-polymer-prediction-2025/**/*.csv
+*.zip
+
+# Local notebooks and Python state
+.ipynb_checkpoints/
+*.executed.ipynb
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+
+# Local draft reports and office lock files
+项目说明.docx
+step01/*.docx
+step01/*.pdf
+~$*
+
+# Operating-system files
+.DS_Store
+Thumbs.db
+
