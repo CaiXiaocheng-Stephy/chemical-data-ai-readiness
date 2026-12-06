@@ -16,12 +16,20 @@ The project does not aim to build a state-of-the-art molecular property predicto
 
 | Stage | Status | Evidence |
 |---|---|---|
-| Step 01: Dataset overview and quality audit | Complete | [`step01/01-Dataset Overview.ipynb`](step01/01-Dataset%20Overview.ipynb) |
+| Step 01: Dataset overview, feature preparation, and data audit | Complete | See the Step 01 notebook index below |
 | Step 02: Structure validation and canonicalization | Planned | Not yet implemented |
 | Step 03: Classical and neural baselines | Planned | Not yet implemented |
 | Step 04: Controlled data-processing experiments | Planned | Not yet implemented |
 
-The current notebook covers data loading, schema inspection, missingness, duplicate checks, descriptive statistics, and target distributions. A written summary is available in [`docs/step01-data-audit.md`](docs/step01-data-audit.md).
+## Step 01 Notebooks
+
+| Notebook | Purpose |
+|---|---|
+| [`01-Dataset Overview.ipynb`](step01/01-Dataset%20Overview.ipynb) | Schema inspection, missingness, duplicate checks, descriptive statistics, and target distributions |
+| [`02-Classical Baseline.ipynb`](step01/02-Classical%20Baseline.ipynb) | SMILES-to-Morgan-fingerprint preparation and target-specific sample availability |
+| [`03-Data Audit and Supplement Assessment.ipynb`](step01/03-Data%20Audit%20and%20Supplement%20Assessment.ipynb) | Supplementary dataset audit covering SMILES validity, duplication, overlap, source shift, and potential unit inconsistencies |
+
+The notebooks are exploratory and preparatory. Notebook 02 creates molecular features but does not establish a trained-model result. A written summary of the initial audit is available in [`docs/step01-data-audit.md`](docs/step01-data-audit.md).
 
 ![Target availability and missing rates for the five polymer properties](figures/step01-target-availability.png)
 
@@ -75,6 +83,8 @@ These observations are descriptive. They do not establish causality or model per
 │   └── make_step01_figure.py
 ├── step01/
 │   ├── 01-Dataset Overview.ipynb
+│   ├── 02-Classical Baseline.ipynb
+│   ├── 03-Data Audit and Supplement Assessment.ipynb
 │   └── neurips-open-polymer-prediction-2025/
 │       └── README.md
 ├── step02/
@@ -115,7 +125,7 @@ Empty future-stage directories are not tracked by Git until they contain work.
    jupyter lab
    ```
 
-The notebook uses paths relative to the `step01` directory and does not depend on a machine-specific absolute path.
+The notebooks use paths relative to the `step01` directory and do not depend on a machine-specific absolute path.
 
 ## Planned Work
 

@@ -20,5 +20,5 @@ step01/neurips-open-polymer-prediction-2025/
     └── dataset4.csv
 ```
 
-The Step 01 notebook expects the files at these relative paths. Do not commit downloaded raw data unless the dataset license explicitly permits redistribution.
+The Step 01 notebooks expect the files at these relative paths. Do not commit downloaded raw data unless the dataset license explicitly permits redistribution.
 
