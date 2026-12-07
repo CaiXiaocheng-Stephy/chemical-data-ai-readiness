@@ -5,6 +5,7 @@ step01/neurips-open-polymer-prediction-2025/**/*.csv
 # Local notebooks and Python state
 .ipynb_checkpoints/
 *.executed.ipynb
+step01/baseline_artifacts/
 __pycache__/
 *.py[cod]
 .venv/

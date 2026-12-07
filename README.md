@@ -2,9 +2,9 @@
 
 An applied data-science project investigating how chemical data quality, traceability, missingness, and preprocessing choices affect the reliability of downstream machine-learning predictions.
 
-> **Project status:** Step 01 (dataset understanding and audit) is complete. No baseline model, model comparison, or competition score is claimed yet.
+> **Project status:** Step 01 includes dataset understanding, a supplementary-data audit, and a fixed classical baseline with internal validation. No model comparison, competition score, or external-generalization claim is made.
 
-> **Latest update (7 December 2026):** The supplementary-data audit notebook now includes canonical-SMILES overlap checks, source-shift comparisons, and chemical-space analysis for all four supplementary datasets.
+> **Latest update (7 December 2026):** Step 01 now includes an executed train-only classical baseline notebook and a separate notebook that applies the frozen models to the small unlabeled test table.
 
 ## Research Question
 
@@ -20,7 +20,8 @@ The project does not aim to build a state-of-the-art molecular property predicto
 |---|---|---|
 | Step 01: Dataset overview, feature preparation, and data audit | Complete | See the Step 01 notebook index below |
 | Step 02: Structure validation and canonicalization | Planned | Not yet implemented |
-| Step 03: Classical and neural baselines | Planned | Not yet implemented |
+| Step 03: Initial classical baseline | Complete | Notebooks 04 and 05 |
+| Step 03: Model comparison and neural baseline | Planned | Not yet implemented |
 | Step 04: Controlled data-processing experiments | Planned | Not yet implemented |
 
 ## Step 01 Notebooks
@@ -30,10 +31,26 @@ The project does not aim to build a state-of-the-art molecular property predicto
 | [`01-Dataset Overview.ipynb`](step01/01-Dataset%20Overview.ipynb) | Schema inspection, missingness, duplicate checks, descriptive statistics, and target distributions |
 | [`02-Classical Baseline.ipynb`](step01/02-Classical%20Baseline.ipynb) | SMILES-to-Morgan-fingerprint preparation and target-specific sample availability |
 | [`03-Data Audit and Supplement Assessment.ipynb`](step01/03-Data%20Audit%20and%20Supplement%20Assessment.ipynb) | Updated supplementary dataset audit covering RDKit SMILES validation, canonical structure overlap, new-structure counts, chemical-space comparison, source shift, and potential unit inconsistencies |
+| [`04-Classical Baseline-Train_Only.ipynb`](step01/04-Classical%20Baseline-Train_Only.ipynb) | Per-target Morgan-fingerprint features and random-forest models using a fixed 80/20 internal validation split |
+| [`05-Test Prediction.ipynb`](step01/05-Test%20Prediction.ipynb) | Loads the frozen models from notebook 04 and generates predictions for the three unlabeled test rows |
 
-The notebooks are exploratory and preparatory. Notebook 02 creates molecular features but does not establish a trained-model result. A written summary of the initial audit is available in [`docs/step01-data-audit.md`](docs/step01-data-audit.md). The revised audit findings and recommendations are available in [`2026.12.07-Audit Findings and Recommendations - Revised.pdf`](step01/2026.12.07-Audit%20Findings%20and%20Recommendations%20-%20Revised.pdf).
+Notebooks 04 and 05 form a reproducible train-then-predict sequence. Notebook 04 trains one model per target on rows with observed labels and saves the fitted models, configuration, and validation metrics locally. Notebook 05 loads those frozen artifacts and produces both long- and wide-format predictions. A written summary of the initial audit is available in [`docs/step01-data-audit.md`](docs/step01-data-audit.md). The revised audit findings and recommendations are available in [`2026.12.07-Audit Findings and Recommendations - Revised.pdf`](step01/2026.12.07-Audit%20Findings%20and%20Recommendations%20-%20Revised.pdf).
 
 ![Target availability and missing rates for the five polymer properties](figures/step01-target-availability.png)
+
+## Classical Baseline Validation
+
+Notebook 04 uses 2,048-bit Morgan fingerprints (`radius=2`) and `RandomForestRegressor(n_estimators=100)`. A fixed random 80/20 split is created at the row level; each target model is then trained only on rows with an observed value for that target. Consequently, target-specific train and validation counts differ.
+
+| Target | Train N | Validation N | MAE | RMSE | R2 |
+|---|---:|---:|---:|---:|---:|
+| `Tg` | 424 | 87 | 47.167 | 61.025 | 0.642 |
+| `FFV` | 5,611 | 1,419 | 0.00748 | 0.01192 | 0.803 |
+| `Tc` | 592 | 145 | 0.03316 | 0.04786 | 0.703 |
+| `Density` | 490 | 123 | 0.04759 | 0.08084 | 0.670 |
+| `Rg` | 490 | 124 | 1.785 | 2.833 | 0.670 |
+
+These are internal validation results only. They are not Kaggle leaderboard scores or evidence of performance on new chemical distributions. The public test table contains only three rows and no target labels, so notebook 05 validates the prediction workflow but cannot be used to calculate MAE, RMSE, or R2.
 
 ## Dataset
 
@@ -96,6 +113,8 @@ These observations are descriptive. They do not establish causality or model per
 │   ├── 01-Dataset Overview.ipynb
 │   ├── 02-Classical Baseline.ipynb
 │   ├── 03-Data Audit and Supplement Assessment.ipynb
+│   ├── 04-Classical Baseline-Train_Only.ipynb
+│   ├── 05-Test Prediction.ipynb
 │   └── neurips-open-polymer-prediction-2025/
 │       └── README.md
 ├── step02/
@@ -104,6 +123,8 @@ These observations are descriptive. They do not establish causality or model per
 ```
 
 Empty future-stage directories are not tracked by Git until they contain work.
+
+Notebook 04 creates `step01/baseline_artifacts/` locally, including the fitted model bundle and prediction tables. The generated artifact directory is excluded from version control.
 
 ## Reproduce Step 01
 
@@ -130,30 +151,35 @@ Empty future-stage directories are not tracked by Git until they contain work.
    step01/neurips-open-polymer-prediction-2025/train_supplement/
    ```
 
-4. Start Jupyter and run the notebook from top to bottom.
+4. Start Jupyter from the `step01` directory.
 
    ```bash
+   cd step01
    jupyter lab
    ```
 
-The notebooks use paths relative to the `step01` directory and do not depend on a machine-specific absolute path.
+5. In `04-Classical Baseline-Train_Only.ipynb`, run all cells from top to bottom. This creates `baseline_artifacts/`.
+6. In `05-Test Prediction.ipynb`, run all cells from top to bottom to load the frozen models and write test predictions.
+
+The notebooks use the current `step01` working directory and do not depend on a machine-specific absolute path.
 
 ## Planned Work
 
 1. Validate SMILES parsing and compare raw versus canonical structures.
 2. Quantify missingness patterns and conflicts across targets and supplementary sources.
-3. Build reproducible per-target baselines with fixed train/validation splits.
+3. Extend baseline evaluation beyond the current fixed random split, including target-aware validation and repeated seeds.
 4. Introduce one neural baseline without making model complexity the main contribution.
 5. Run controlled experiments in which only the data version changes.
 6. Evaluate whether apparent score gains are scientifically defensible.
 
 ## Scope and Non-Claims
 
-This repository currently demonstrates data understanding and auditing, not predictive success. In particular:
+This repository demonstrates data understanding, auditing, and an initial internally validated baseline. It does not claim predictive success on unseen chemical data. In particular:
 
 - No competition leaderboard result is reported.
-- The small public test table is not used as evidence of generalization.
-- The notebook is a preparatory exercise, not a complete thesis contribution.
+- Internal validation metrics are not external-test performance.
+- The three-row public test table is used only to verify the prediction workflow, not to estimate generalization.
+- The repository is a work in progress, not a complete thesis contribution.
 - The project does not yet establish which preprocessing choices improve real chemical predictions.
 
 ## AI Use
