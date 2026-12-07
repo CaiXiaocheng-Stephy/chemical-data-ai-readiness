@@ -4,6 +4,8 @@ An applied data-science project investigating how chemical data quality, traceab
 
 > **Project status:** Step 01 (dataset understanding and audit) is complete. No baseline model, model comparison, or competition score is claimed yet.
 
+> **Latest update (7 December 2026):** The supplementary-data audit notebook now includes canonical-SMILES overlap checks, source-shift comparisons, and chemical-space analysis for all four supplementary datasets.
+
 ## Research Question
 
 Chemical and literature-derived datasets are often small, heterogeneous, incomplete, and inconsistently represented. This project asks:
@@ -27,7 +29,7 @@ The project does not aim to build a state-of-the-art molecular property predicto
 |---|---|
 | [`01-Dataset Overview.ipynb`](step01/01-Dataset%20Overview.ipynb) | Schema inspection, missingness, duplicate checks, descriptive statistics, and target distributions |
 | [`02-Classical Baseline.ipynb`](step01/02-Classical%20Baseline.ipynb) | SMILES-to-Morgan-fingerprint preparation and target-specific sample availability |
-| [`03-Data Audit and Supplement Assessment.ipynb`](step01/03-Data%20Audit%20and%20Supplement%20Assessment.ipynb) | Supplementary dataset audit covering SMILES validity, duplication, overlap, source shift, and potential unit inconsistencies |
+| [`03-Data Audit and Supplement Assessment.ipynb`](step01/03-Data%20Audit%20and%20Supplement%20Assessment.ipynb) | Updated supplementary dataset audit covering RDKit SMILES validation, canonical structure overlap, new-structure counts, chemical-space comparison, source shift, and potential unit inconsistencies |
 
 The notebooks are exploratory and preparatory. Notebook 02 creates molecular features but does not establish a trained-model result. A written summary of the initial audit is available in [`docs/step01-data-audit.md`](docs/step01-data-audit.md).
 
@@ -57,6 +59,15 @@ The raw competition files are downloaded locally and are intentionally not redis
 - There are no exact duplicate rows and no exact duplicate SMILES strings in the training file.
 - Four target variables have more than 90% missing values. Dropping every incomplete row would remove most of the dataset.
 - Target scales and distributions differ substantially, so each target requires its own validation strategy and preprocessing decisions.
+
+The refreshed supplementary-data audit reports:
+
+- **Dataset 1 (thermal conductivity):** 85.10% structural overlap with the main training data after canonical SMILES normalization, 129 unique structures, and an extended high-`Tc` tail up to 1.59.
+- **Dataset 2 (structures only):** 7,174 unique canonical structures, of which 5,191 overlap with training and 1,983 are new. Its SMILES strings are slightly longer on average, but the chemical space is broadly comparable.
+- **Dataset 3 (`Tg` labels):** no structural overlap with training after canonicalization. Its mean `Tg` is higher (135.70 versus 96.45), indicating a related but shifted data source.
+- **Dataset 4 (`FFV` labels):** no structural overlap with training, while its `FFV` distribution remains close to the training data, apart from the absence of extreme high-`FFV` values.
+
+These results describe data compatibility and potential source shift only; they do not establish that combining the supplementary datasets improves model performance.
 
 | Target | Observed Samples | Missing Rate | Minimum | Median | Maximum |
 |---|---:|---:|---:|---:|---:|
