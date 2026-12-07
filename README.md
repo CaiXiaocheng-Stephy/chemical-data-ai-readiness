@@ -31,7 +31,7 @@ The project does not aim to build a state-of-the-art molecular property predicto
 | [`02-Classical Baseline.ipynb`](step01/02-Classical%20Baseline.ipynb) | SMILES-to-Morgan-fingerprint preparation and target-specific sample availability |
 | [`03-Data Audit and Supplement Assessment.ipynb`](step01/03-Data%20Audit%20and%20Supplement%20Assessment.ipynb) | Updated supplementary dataset audit covering RDKit SMILES validation, canonical structure overlap, new-structure counts, chemical-space comparison, source shift, and potential unit inconsistencies |
 
-The notebooks are exploratory and preparatory. Notebook 02 creates molecular features but does not establish a trained-model result. A written summary of the initial audit is available in [`docs/step01-data-audit.md`](docs/step01-data-audit.md).
+The notebooks are exploratory and preparatory. Notebook 02 creates molecular features but does not establish a trained-model result. A written summary of the initial audit is available in [`docs/step01-data-audit.md`](docs/step01-data-audit.md). The revised audit findings and recommendations are available in [`2026.12.07-Audit Findings and Recommendations - Revised.pdf`](step01/2026.12.07-Audit%20Findings%20and%20Recommendations%20-%20Revised.pdf).
 
 ![Target availability and missing rates for the five polymer properties](figures/step01-target-availability.png)
 
