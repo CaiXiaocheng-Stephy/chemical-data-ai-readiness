@@ -4,7 +4,9 @@ An applied data-science project investigating how chemical data quality, traceab
 
 > **Project status:** Step 01 includes dataset understanding, a supplementary-data audit, and a fixed classical baseline with internal validation. No model comparison, competition score, or external-generalization claim is made.
 
-> **Latest update (7 December 2026):** Step 01 now includes an executed train-only classical baseline notebook and a separate notebook that applies the frozen models to the small unlabeled test table.
+> **Latest update (13 December 2026):** Step 01 now includes a cross-source consistency analysis (notebook 06) that reuses the duplicate-measurement method of Landrum & Riniker (2024) to quantify agreement between the main training data and the supplementary sources.
+>
+> **Update (7 December 2026):** Step 01 now includes an executed train-only classical baseline notebook and a separate notebook that applies the frozen models to the small unlabeled test table.
 
 ## Research Question
 
@@ -23,6 +25,7 @@ The project does not aim to build a state-of-the-art molecular property predicto
 | Step 03: Initial classical baseline | Complete | Notebooks 04 and 05 |
 | Step 03: Model comparison and neural baseline | Planned | Not yet implemented |
 | Step 04: Controlled data-processing experiments | Planned | Not yet implemented |
+| Cross-source consistency analysis | Complete | Notebook 06 |
 
 ## Step 01 Notebooks
 
@@ -33,8 +36,9 @@ The project does not aim to build a state-of-the-art molecular property predicto
 | [`03-Data Audit and Supplement Assessment.ipynb`](step01/03-Data%20Audit%20and%20Supplement%20Assessment.ipynb) | Updated supplementary dataset audit covering RDKit SMILES validation, canonical structure overlap, new-structure counts, chemical-space comparison, source shift, and potential unit inconsistencies |
 | [`04-Classical Baseline-Train_Only.ipynb`](step01/04-Classical%20Baseline-Train_Only.ipynb) | Per-target Morgan-fingerprint features and random-forest models using a fixed 80/20 internal validation split |
 | [`05-Test Prediction.ipynb`](step01/05-Test%20Prediction.ipynb) | Loads the frozen models from notebook 04 and generates predictions for the three unlabeled test rows |
+| [`06-Cross-Source Consistency Analysis.ipynb`](step01/06-Cross-Source%20Consistency%20Analysis.ipynb) | Quantifies cross-source consistency between train and the supplement datasets using duplicate-measurement Δ analysis and frozen-model probes (inference only) |
 
-Notebooks 04 and 05 form a reproducible train-then-predict sequence. Notebook 04 trains one model per target on rows with observed labels and saves the fitted models, configuration, and validation metrics locally. Notebook 05 loads those frozen artifacts and produces both long- and wide-format predictions. A written summary of the initial audit is available in [`docs/step01-data-audit.md`](docs/step01-data-audit.md). The revised audit findings and recommendations are available in [`2026.12.07-Audit Findings and Recommendations - Revised.pdf`](step01/2026.12.07-Audit%20Findings%20and%20Recommendations%20-%20Revised.pdf).
+Notebooks 04 and 05 form a reproducible train-then-predict sequence. Notebook 04 trains one model per target on rows with observed labels and saves the fitted models, configuration, and validation metrics locally. Notebook 05 loads those frozen artifacts and produces both long- and wide-format predictions. Notebook 06 consumes the same frozen artifacts without retraining: it pairs train with dataset 1 on canonical SMILES to test label provenance, probes supplementary sources with the frozen models to measure cross-source consistency, and audits structural overlap between all sources. A written summary of the initial audit is available in [`docs/step01-data-audit.md`](docs/step01-data-audit.md). The revised audit findings and recommendations are available in [`2026.12.07-Audit Findings and Recommendations - Revised.pdf`](step01/2026.12.07-Audit%20Findings%20and%20Recommendations%20-%20Revised.pdf). The revised audit findings and recommendations are available in [`2026.12.07-Audit Findings and Recommendations - Revised.pdf`](step01/2026.12.07-Audit%20Findings%20and%20Recommendations%20-%20Revised.pdf).
 
 ![Target availability and missing rates for the five polymer properties](figures/step01-target-availability.png)
 
@@ -86,6 +90,8 @@ The refreshed supplementary-data audit reports:
 
 These results describe data compatibility and potential source shift only; they do not establish that combining the supplementary datasets improves model performance.
 
+Notebook 06 quantifies this compatibility with two readouts. First, the 737 polymers observed in both train and dataset 1 show per-value Tc agreement of 99.6%, with a mean absolute difference of 0.0002 K, indicating that the train `Tc` labels are inherited from dataset 1 (three anomalous pairs differ). Second, frozen-model probes compare each supplementary source against the train-internal validation reference: dataset 1 (Tc) is at 0.83× the reference MAE, dataset 4 (FFV) at 0.97×, while dataset 3 (Tg) is at 1.32× with an R² drop from 0.64 to 0.39, indicating that the dataset 3 `Tg` labels follow a different measurement scale and should not be merged blindly. Probe errors measure cross-source consistency, not generalization ability.
+
 | Target | Observed Samples | Missing Rate | Minimum | Median | Maximum |
 |---|---:|---:|---:|---:|---:|
 | `Tg` | 511 | 93.59% | -148.03 | 74.04 | 472.25 |
@@ -115,6 +121,7 @@ These observations are descriptive. They do not establish causality or model per
 │   ├── 03-Data Audit and Supplement Assessment.ipynb
 │   ├── 04-Classical Baseline-Train_Only.ipynb
 │   ├── 05-Test Prediction.ipynb
+│   ├── 06-Cross-Source Consistency Analysis.ipynb
 │   └── neurips-open-polymer-prediction-2025/
 │       └── README.md
 ├── step02/
@@ -124,7 +131,7 @@ These observations are descriptive. They do not establish causality or model per
 
 Empty future-stage directories are not tracked by Git until they contain work.
 
-Notebook 04 creates `step01/baseline_artifacts/` locally, including the fitted model bundle and prediction tables. The generated artifact directory is excluded from version control.
+Notebook 04 creates `step01/baseline_artifacts/` locally, including the fitted model bundle and prediction tables. Notebook 06 creates `step01/cross_source_artifacts/` with the consistency tables. Both artifact directories are excluded from version control.
 
 ## Reproduce Step 01
 
@@ -160,6 +167,7 @@ Notebook 04 creates `step01/baseline_artifacts/` locally, including the fitted m
 
 5. In `04-Classical Baseline-Train_Only.ipynb`, run all cells from top to bottom. This creates `baseline_artifacts/`.
 6. In `05-Test Prediction.ipynb`, run all cells from top to bottom to load the frozen models and write test predictions.
+7. In `06-Cross-Source Consistency Analysis.ipynb`, run all cells from top to bottom to reproduce the cross-source consistency analysis; it reads the frozen artifacts from step 5 and writes `cross_source_artifacts/`.
 
 The notebooks use the current `step01` working directory and do not depend on a machine-specific absolute path.
 
