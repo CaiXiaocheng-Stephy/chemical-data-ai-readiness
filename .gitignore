@@ -7,6 +7,7 @@ step01/neurips-open-polymer-prediction-2025/**/*.csv
 *.executed.ipynb
 step01/baseline_artifacts/
 step01/cross_source_artifacts/
+step01/split_artifacts/
 __pycache__/
 *.py[cod]
 .venv/
