@@ -4,7 +4,9 @@ An applied data-science project investigating how chemical data quality, traceab
 
 > **Project status:** Step 01 includes dataset understanding, a supplementary-data audit, and a fixed classical baseline with internal validation. No model comparison, competition score, or external-generalization claim is made.
 
-> **Latest update (13 December 2026):** Step 01 now includes a cross-source consistency analysis (notebook 06) that reuses the duplicate-measurement method of Landrum & Riniker (2024) to quantify agreement between the main training data and the supplementary sources.
+> **Latest update (15 December 2026):** Step 01 now includes a split-strategy comparison (notebook 07) that measures how much the fixed random split in notebook 04 overstates validation R2. Four partitions are compared on an identical model, feature set and metric: random, Murcko-scaffold, Butina-cluster, and UMAP+KMeans. All five targets show inflation.
+>
+> **Update (13 December 2026):** Step 01 now includes a cross-source consistency analysis (notebook 06) that reuses the duplicate-measurement method of Landrum & Riniker (2024) to quantify agreement between the main training data and the supplementary sources.
 >
 > **Update (7 December 2026):** Step 01 now includes an executed train-only classical baseline notebook and a separate notebook that applies the frozen models to the small unlabeled test table.
 
@@ -26,6 +28,7 @@ The project does not aim to build a state-of-the-art molecular property predicto
 | Step 03: Model comparison and neural baseline | Planned | Not yet implemented |
 | Step 04: Controlled data-processing experiments | Planned | Not yet implemented |
 | Cross-source consistency analysis | Complete | Notebook 06 |
+| Split-strategy comparison | Complete | Notebook 07 |
 
 ## Step 01 Notebooks
 
@@ -37,8 +40,9 @@ The project does not aim to build a state-of-the-art molecular property predicto
 | [`04-Classical Baseline-Train_Only.ipynb`](step01/04-Classical%20Baseline-Train_Only.ipynb) | Per-target Morgan-fingerprint features and random-forest models using a fixed 80/20 internal validation split |
 | [`05-Test Prediction.ipynb`](step01/05-Test%20Prediction.ipynb) | Loads the frozen models from notebook 04 and generates predictions for the three unlabeled test rows |
 | [`06-Cross-Source Consistency Analysis.ipynb`](step01/06-Cross-Source%20Consistency%20Analysis.ipynb) | Quantifies cross-source consistency between train and the supplement datasets using duplicate-measurement Δ analysis and frozen-model probes (inference only) |
+| [`07-Split-Strategy-Comparison.ipynb`](step01/07-Split-Strategy-Comparison.ipynb) | Compares random, scaffold, Butina-cluster and UMAP splits under an identical model and metric to quantify how much each partition changes validation R2 |
 
-Notebooks 04 and 05 form a reproducible train-then-predict sequence. Notebook 04 trains one model per target on rows with observed labels and saves the fitted models, configuration, and validation metrics locally. Notebook 05 loads those frozen artifacts and produces both long- and wide-format predictions. Notebook 06 consumes the same frozen artifacts without retraining: it pairs train with dataset 1 on canonical SMILES to test label provenance, probes supplementary sources with the frozen models to measure cross-source consistency, and audits structural overlap between all sources. A written summary of the initial audit is available in [`docs/step01-data-audit.md`](docs/step01-data-audit.md). The revised audit findings and recommendations are available in [`2026.12.07-Audit Findings and Recommendations - Revised.pdf`](step01/2026.12.07-Audit%20Findings%20and%20Recommendations%20-%20Revised.pdf). The revised audit findings and recommendations are available in [`2026.12.07-Audit Findings and Recommendations - Revised.pdf`](step01/2026.12.07-Audit%20Findings%20and%20Recommendations%20-%20Revised.pdf).
+Notebooks 04 and 05 form a reproducible train-then-predict sequence. Notebook 04 trains one model per target on rows with observed labels and saves the fitted models, configuration, and validation metrics locally. Notebook 05 loads those frozen artifacts and produces both long- and wide-format predictions. Notebook 06 consumes the same frozen artifacts without retraining: it pairs train with dataset 1 on canonical SMILES to test label provenance, probes supplementary sources with the frozen models to measure cross-source consistency, and audits structural overlap between all sources. A written summary of the initial audit is available in [`docs/step01-data-audit.md`](docs/step01-data-audit.md). The revised audit findings and recommendations are available in [`2026.12.07-Audit Findings and Recommendations - Revised.pdf`](step01/2026.12.07-Audit%20Findings%20and%20Recommendations%20-%20Revised.pdf).
 
 ![Target availability and missing rates for the five polymer properties](figures/step01-target-availability.png)
 
@@ -55,6 +59,36 @@ Notebook 04 uses 2,048-bit Morgan fingerprints (`radius=2`) and `RandomForestReg
 | `Rg` | 490 | 124 | 1.785 | 2.833 | 0.670 |
 
 These are internal validation results only. They are not Kaggle leaderboard scores or evidence of performance on new chemical distributions. The public test table contains only three rows and no target labels, so notebook 05 validates the prediction workflow but cannot be used to calculate MAE, RMSE, or R2.
+
+## Split-Strategy Comparison
+
+The random 80/20 split above is a row-level split, so near-duplicate polymers can land on both sides of it. Notebook 07 holds the model, features and metric fixed and changes only the partition, which isolates how much of the reported R2 comes from the split itself.
+
+Four partitions are compared. `random` is the reference used in notebook 04. `scaffold` groups by Bemis-Murcko scaffold. `cluster` groups by Butina hierarchical clustering on Tanimoto distance at a cutoff of 0.4. `umap` embeds the precomputed distance matrix into two dimensions and clusters the embedding with KMeans. The three grouped partitions are each reduced to 14 blocks so that partition granularity cannot be mistaken for leakage.
+
+| Target | R2 random | R2 scaffold | R2 cluster | R2 umap | Inflation |
+|---|---:|---:|---:|---:|---:|
+| `Tg` | 0.603 | 0.181 | 0.587 | 0.088 | 0.52 |
+| `FFV` | 0.708 | 0.336 | 0.171 | 0.591 | 0.54 |
+| `Tc` | 0.710 | 0.606 | 0.077 | 0.023 | 0.69 |
+| `Density` | 0.674 | 0.305 | 0.098 | 0.277 | 0.58 |
+| `Rg` | 0.677 | 0.638 | 0.343 | 0.071 | 0.61 |
+
+`Inflation` is the largest R2 drop from `random` across the three grouped columns, so it is the worst-case correction rather than the average one.
+
+The mechanism is visible before any model is fitted. For each validation molecule, the largest Tanimoto similarity to any training molecule has a 95th percentile of **1.000** under the random split, meaning at least 5% of the validation set has an exact structural duplicate in training. The same statistic is 0.772 for scaffold, 0.617 for cluster and 0.752 for umap.
+
+Three findings follow, and the third is a limitation rather than a result.
+
+1. **The random split overstates R2 by 0.52 to 0.69 across all five targets.** Every grouped column is lower than `random` on every target, and all fifteen delta values are negative. The correction is a property of the partition, not of the model.
+2. **Scaffold separation works on this data but does not rank above the other regroupings.** The scaffold p95 sits 0.228 below random, well past the reporting threshold, so the scaffold column is a genuine structure split. It sits only 0.020 above umap, which is too close to support the claim that one is stricter than the other.
+3. **The ordering of the three regroupings is not reportable yet.** Each grouped column is a single run, and block sizes span 301 to 1,359 molecules, so a different choice of validation blocks moves R2 by more than the difference between strategies. Cluster is the worst split for `Tc` (0.077 against 0.606 for scaffold) and the best for `Tg` (0.587 against 0.181). Block rotation, five folds per grouping, is the next change and will attach error bars to these columns.
+
+Scaffold degeneracy was 0.3% (22 rows with three or fewer heavy atoms or an empty Murcko scaffold); those rows are kept as unique singleton groups so they cannot leak across the split. The largest Butina cluster holds 2.5% of the data and the largest UMAP cluster 17.0%. All twenty target-split cells pass the 50-row minimum validation requirement, with validation sets of 102 to 1,405 rows.
+
+![Validation R2 by target and split strategy](figures/split-r2-comparison.png)
+
+Notebook 07 is the first result in this repository that changes the interpretation of an earlier one: the baseline numbers in the section above should be read as the random-split case, not as an estimate of generalization.
 
 ## Dataset
 
@@ -112,6 +146,7 @@ These observations are descriptive. They do not establish causality or model per
 ├── docs/
 │   └── step01-data-audit.md
 ├── figures/
+│   ├── split-r2-comparison.png
 │   └── step01-target-availability.png
 ├── src/
 │   └── make_step01_figure.py
@@ -122,6 +157,10 @@ These observations are descriptive. They do not establish causality or model per
 │   ├── 04-Classical Baseline-Train_Only.ipynb
 │   ├── 05-Test Prediction.ipynb
 │   ├── 06-Cross-Source Consistency Analysis.ipynb
+│   ├── 07-Split-Strategy-Comparison.ipynb
+│   ├── reference/
+│   │   ├── Combining IC50 or Ki Values from Different Sources Is a Source of Significant Noise.pdf
+│   │   └── Guo, Q., Hernandez-Hernandez, S., & Ballester, P. J. (2024). Scaffold Splits Overestimate Virtual Screening Performance..pdf
 │   └── neurips-open-polymer-prediction-2025/
 │       └── README.md
 ├── step02/
@@ -131,7 +170,11 @@ These observations are descriptive. They do not establish causality or model per
 
 Empty future-stage directories are not tracked by Git until they contain work.
 
-Notebook 04 creates `step01/baseline_artifacts/` locally, including the fitted model bundle and prediction tables. Notebook 06 creates `step01/cross_source_artifacts/` with the consistency tables. Both artifact directories are excluded from version control.
+Notebook 04 creates `step01/baseline_artifacts/` locally, including the fitted model bundle and prediction tables. Notebook 06 creates `step01/cross_source_artifacts/` with the consistency tables. Notebook 07 creates `step01/split_artifacts/` with the comparison tables and the saved split indices. All three artifact directories are excluded from version control.
+
+The two papers in `step01/reference/` are tracked: one is the scaffold-split study that motivates notebook 07, the other is the duplicate-measurement method reused in notebook 06. Written summaries are stored alongside the notebooks:/n
+- [`Guo et al. (2024) Scaffold Splits Overestimate Virtual Screening Performance-论文总结与复用方法.docx`](step01/Guo%20et%20al.%20(2024)%20Scaffold%20Splits%20Overestimate%20Virtual%20Screening%20Performance-%E8%AE%BA%E6%96%87%E6%80%BB%E7%BB%93%E4%B8%8E%E5%A4%8D%E7%94%A8%E6%96%B9%E6%B3%95.docx) — nine sections: literature context, core claim, experimental design, results, author conclusions, six reusable methods, five parts that do not transfer, next steps, references. The section on fingerprint width matters for notebook 07: the paper uses 256-bit fingerprints while this project uses 2,048 bits, so the leakage diagnostic here reports a lower maximum Tanimoto for the same structural overlap. A lower p95 is therefore not evidence of a cleaner split.
+- The duplicate-measurement summary used by notebook 06 follows the same structure.
 
 ## Reproduce Step 01
 
@@ -168,6 +211,7 @@ Notebook 04 creates `step01/baseline_artifacts/` locally, including the fitted m
 5. In `04-Classical Baseline-Train_Only.ipynb`, run all cells from top to bottom. This creates `baseline_artifacts/`.
 6. In `05-Test Prediction.ipynb`, run all cells from top to bottom to load the frozen models and write test predictions.
 7. In `06-Cross-Source Consistency Analysis.ipynb`, run all cells from top to bottom to reproduce the cross-source consistency analysis; it reads the frozen artifacts from step 5 and writes `cross_source_artifacts/`.
+8. In `07-Split-Strategy-Comparison.ipynb`, run all cells from top to bottom to reproduce the split comparison; it writes `split_artifacts/`. This notebook needs `umap-learn` and about 12 minutes on 8 cores. The scaffold and cluster groupings are recomputed rather than read from disk, so it has no dependency on steps 5 to 7 beyond the training table.
 
 The notebooks use the current `step01` working directory and do not depend on a machine-specific absolute path.
 
@@ -175,7 +219,7 @@ The notebooks use the current `step01` working directory and do not depend on a 
 
 1. Validate SMILES parsing and compare raw versus canonical structures.
 2. Quantify missingness patterns and conflicts across targets and supplementary sources.
-3. Extend baseline evaluation beyond the current fixed random split, including target-aware validation and repeated seeds.
+3. Add block rotation to the grouped splits so that each grouped column carries a mean and a standard deviation, and the ordering of scaffold, cluster and umap can be tested rather than assumed.
 4. Introduce one neural baseline without making model complexity the main contribution.
 5. Run controlled experiments in which only the data version changes.
 6. Evaluate whether apparent score gains are scientifically defensible.
@@ -186,6 +230,7 @@ This repository demonstrates data understanding, auditing, and an initial intern
 
 - No competition leaderboard result is reported.
 - Internal validation metrics are not external-test performance.
+- The baseline R2 values are random-split results. Notebook 07 measures the inflation and finds it to be 0.52 to 0.69 in R2, so those values should not be read as estimates of generalization.
 - The three-row public test table is used only to verify the prediction workflow, not to estimate generalization.
 - The repository is a work in progress, not a complete thesis contribution.
 - The project does not yet establish which preprocessing choices improve real chemical predictions.
