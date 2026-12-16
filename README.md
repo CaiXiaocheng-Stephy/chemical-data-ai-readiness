@@ -167,7 +167,8 @@ These observations are descriptive. They do not establish causality or model per
 │   ├── reference/
 │   │   ├── Combining IC50 or Ki Values from Different Sources Is a Source of Significant Noise.pdf
 │   │   ├── Enhancing molecular property prediction.pdf
-│   │   └── Guo, Q., Hernandez-Hernandez, S., & Ballester, P. J. (2024). Scaffold Splits Overestimate Virtual Screening Performance..pdf
+│   │   ├── Guo, Q., Hernandez-Hernandez, S., & Ballester, P. J. (2024). Scaffold Splits Overestimate Virtual Screening Performance..pdf
+│   │   └── The Data Addition Dilemma.pdf
 │   └── neurips-open-polymer-prediction-2025/
 │       └── README.md
 ├── step02/
@@ -179,10 +180,11 @@ Empty future-stage directories are not tracked by Git until they contain work.
 
 Notebook 04 creates `step01/baseline_artifacts/` locally, including the fitted model bundle and prediction tables. Notebook 06 creates `step01/cross_source_artifacts/` with the consistency tables. Notebook 07 creates `step01/split_artifacts/` with the comparison tables and the saved split indices. All three artifact directories are excluded from version control.
 
-Three papers in `step01/reference/` are tracked. The scaffold-split study motivates notebook 07, the duplicate-measurement method is reused in notebook 06, and the data-consistency assessment framework underlies the dataset 1 conversion log. Written summaries are stored alongside the notebooks:
+Four papers in `step01/reference/` are tracked. The scaffold-split study motivates notebook 07, the duplicate-measurement method is reused in notebook 06, and the other two underpin the dataset 1 conversion log and the planned data-addition experiment. Written summaries are stored alongside the notebooks:
 - [`Guo et al. (2024) Scaffold Splits Overestimate Virtual Screening Performance-论文总结与复用方法.docx`](step01/Guo%20et%20al.%20(2024)%20Scaffold%20Splits%20Overestimate%20Virtual%20Screening%20Performance-%E8%AE%BA%E6%96%87%E6%80%BB%E7%BB%93%E4%B8%8E%E5%A4%8D%E7%94%A8%E6%96%B9%E6%B3%95.docx) — nine sections: literature context, core claim, experimental design, results, author conclusions, six reusable methods, five parts that do not transfer, next steps, references. The section on fingerprint width matters for notebook 07: the paper uses 256-bit fingerprints while this project uses 2,048 bits, so the leakage diagnostic here reports a lower maximum Tanimoto for the same structural overlap. A lower p95 is therefore not evidence of a cleaner split.
 - The duplicate-measurement summary used by notebook 06 follows the same structure.
 - [`Parrondo-Pizarro et al. (2025)`](step01/reference/Enhancing%20molecular%20property%20prediction.pdf) — *J. Cheminform.* 17:163, the data consistency assessment framework. Its operational rule is used throughout the conversion log: datasets spanning distinct chemical space with consistent shared-compound annotations reflect different sampling and can be merged, whereas datasets covering similar chemical space with systematically offset shared-compound annotations reflect different measurement conditions and must be modelled separately.
+- [`Shen, Raji & Chen (2024)`](step01/reference/The%20Data%20Addition%20Dilemma.pdf) — *Proceedings of Machine Learning Research* 252:1–43 (MLHC). Formalises why adding a source can raise the train–test divergence even as the sample count grows, and recommends selecting sources by a domain-classifier divergence score rather than by size. It underwrites the planned 5-version data-addition experiment (notebook 08): the primary readout must stay on the reference partition of the main table, because performance measured on the added source itself cannot detect the degradation the paper documents.
 
 ## Reproduce Step 01
 
