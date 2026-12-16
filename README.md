@@ -4,7 +4,9 @@ An applied data-science project investigating how chemical data quality, traceab
 
 > **Project status:** Step 01 includes dataset understanding, a supplementary-data audit, and a fixed classical baseline with internal validation. No model comparison, competition score, or external-generalization claim is made.
 
-> **Latest update (15 December 2026):** Step 01 now includes a split-strategy comparison (notebook 07) that measures how much the fixed random split in notebook 04 overstates validation R2. Four partitions are compared on an identical model, feature set and metric: random, Murcko-scaffold, Butina-cluster, and UMAP+KMeans. All five targets show inflation.
+> **Latest update (16 December 2026):** Step 01 now includes a written conversion log for dataset 1 ([`docs/dataset1-conversion-log.md`](docs/dataset1-conversion-log.md), plus [`EN`](docs/dataset1-conversion-log-EN.md) / [`PDF`](docs/dataset1-conversion-log-EN.pdf)). It covers structural overlap (737 shared, 129 novel), the three discrepant label pairs and which aggregation rule explains them, two-sample KS with a tie-aware permutation p, the high-value tail, and the checklist derived from Parrondo-Pizarro et al. (2025). Dataset 1 remains **on hold** for integration until the legacy simulation metadata and the canonical-key mapping are verified.
+>
+> **Update (15 December 2026):** Step 01 now includes a split-strategy comparison (notebook 07) that measures how much the fixed random split in notebook 04 overstates validation R2. Four partitions are compared on an identical model, feature set and metric: random, Murcko-scaffold, Butina-cluster, and UMAP+KMeans. All five targets show inflation.
 >
 > **Update (13 December 2026):** Step 01 now includes a cross-source consistency analysis (notebook 06) that reuses the duplicate-measurement method of Landrum & Riniker (2024) to quantify agreement between the main training data and the supplementary sources.
 >
@@ -29,6 +31,7 @@ The project does not aim to build a state-of-the-art molecular property predicto
 | Step 04: Controlled data-processing experiments | Planned | Not yet implemented |
 | Cross-source consistency analysis | Complete | Notebook 06 |
 | Split-strategy comparison | Complete | Notebook 07 |
+| Dataset 1 conversion log | Complete (integration on hold) | `docs/dataset1-conversion-log.md` |
 
 ## Step 01 Notebooks
 
@@ -144,6 +147,9 @@ These observations are descriptive. They do not establish causality or model per
 ├── README.md
 ├── requirements.txt
 ├── docs/
+│   ├── dataset1-conversion-log.md
+│   ├── dataset1-conversion-log-EN.md
+│   ├── dataset1-conversion-log-EN.pdf
 │   └── step01-data-audit.md
 ├── figures/
 │   ├── split-r2-comparison.png
@@ -160,6 +166,7 @@ These observations are descriptive. They do not establish causality or model per
 │   ├── 07-Split-Strategy-Comparison.ipynb
 │   ├── reference/
 │   │   ├── Combining IC50 or Ki Values from Different Sources Is a Source of Significant Noise.pdf
+│   │   ├── Enhancing molecular property prediction.pdf
 │   │   └── Guo, Q., Hernandez-Hernandez, S., & Ballester, P. J. (2024). Scaffold Splits Overestimate Virtual Screening Performance..pdf
 │   └── neurips-open-polymer-prediction-2025/
 │       └── README.md
@@ -172,9 +179,10 @@ Empty future-stage directories are not tracked by Git until they contain work.
 
 Notebook 04 creates `step01/baseline_artifacts/` locally, including the fitted model bundle and prediction tables. Notebook 06 creates `step01/cross_source_artifacts/` with the consistency tables. Notebook 07 creates `step01/split_artifacts/` with the comparison tables and the saved split indices. All three artifact directories are excluded from version control.
 
-The two papers in `step01/reference/` are tracked: one is the scaffold-split study that motivates notebook 07, the other is the duplicate-measurement method reused in notebook 06. Written summaries are stored alongside the notebooks:/n
+Three papers in `step01/reference/` are tracked. The scaffold-split study motivates notebook 07, the duplicate-measurement method is reused in notebook 06, and the data-consistency assessment framework underlies the dataset 1 conversion log. Written summaries are stored alongside the notebooks:
 - [`Guo et al. (2024) Scaffold Splits Overestimate Virtual Screening Performance-论文总结与复用方法.docx`](step01/Guo%20et%20al.%20(2024)%20Scaffold%20Splits%20Overestimate%20Virtual%20Screening%20Performance-%E8%AE%BA%E6%96%87%E6%80%BB%E7%BB%93%E4%B8%8E%E5%A4%8D%E7%94%A8%E6%96%B9%E6%B3%95.docx) — nine sections: literature context, core claim, experimental design, results, author conclusions, six reusable methods, five parts that do not transfer, next steps, references. The section on fingerprint width matters for notebook 07: the paper uses 256-bit fingerprints while this project uses 2,048 bits, so the leakage diagnostic here reports a lower maximum Tanimoto for the same structural overlap. A lower p95 is therefore not evidence of a cleaner split.
 - The duplicate-measurement summary used by notebook 06 follows the same structure.
+- [`Parrondo-Pizarro et al. (2025)`](step01/reference/Enhancing%20molecular%20property%20prediction.pdf) — *J. Cheminform.* 17:163, the data consistency assessment framework. Its operational rule is used throughout the conversion log: datasets spanning distinct chemical space with consistent shared-compound annotations reflect different sampling and can be merged, whereas datasets covering similar chemical space with systematically offset shared-compound annotations reflect different measurement conditions and must be modelled separately.
 
 ## Reproduce Step 01
 
@@ -217,12 +225,13 @@ The notebooks use the current `step01` working directory and do not depend on a 
 
 ## Planned Work
 
-1. Validate SMILES parsing and compare raw versus canonical structures.
-2. Quantify missingness patterns and conflicts across targets and supplementary sources.
-3. Add block rotation to the grouped splits so that each grouped column carries a mean and a standard deviation, and the ordering of scaffold, cluster and umap can be tested rather than assumed.
-4. Introduce one neural baseline without making model complexity the main contribution.
-5. Run controlled experiments in which only the data version changes.
-6. Evaluate whether apparent score gains are scientifically defensible.
+1. ~~Validate SMILES parsing and compare raw versus canonical structures.~~ Done in notebooks 03 and 06.
+2. ~~Quantify missingness patterns and conflicts across targets and supplementary sources.~~ Done in notebooks 03 and 06.
+3. Verify the dataset 1 legacy simulation metadata and the canonical-key mapping, then decide whether the 129 novel structures may be converted into training labels (see the conversion log, §6).
+4. Add block rotation to the grouped splits so that each grouped column carries a mean and a standard deviation, and the ordering of scaffold, cluster and umap can be tested rather than assumed.
+5. Introduce one neural baseline without making model complexity the main contribution.
+6. Run controlled experiments in which only the data version changes.
+7. Evaluate whether apparent score gains are scientifically defensible.
 
 ## Scope and Non-Claims
 
