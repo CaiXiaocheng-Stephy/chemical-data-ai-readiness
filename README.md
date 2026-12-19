@@ -27,7 +27,7 @@ The project does not aim to build a state-of-the-art molecular property predicto
 | Stage | Status | Evidence |
 |---|---|---|
 | Step 01: Dataset overview, feature preparation, and data audit | Complete | See the Step 01 notebook index below |
-| Step 02: Structure validation and canonicalization | Complete | Notebook 03 in `step02/`; cross-source checks in notebook 06 |
+| Step 02: Structure validation and canonicalization | Planned | Not yet implemented |
 | Step 03: Initial classical baseline | Complete | Notebooks 04 and 05 in `step03/` |
 | Step 03: Model comparison and neural baseline | Planned | Not yet implemented |
 | Step 04: Controlled data-processing experiments | Complete | Notebooks 08 and 09 in `step04/` |
@@ -43,7 +43,7 @@ The project does not aim to build a state-of-the-art molecular property predicto
 |---|---|
 | [`01-Dataset Overview.ipynb`](step01/01-Dataset%20Overview.ipynb) | Schema inspection, missingness, duplicate checks, descriptive statistics, and target distributions |
 | [`02-Classical Baseline.ipynb`](step01/02-Classical%20Baseline.ipynb) | SMILES-to-Morgan-fingerprint preparation and target-specific sample availability |
-| [`03-Data Audit and Supplement Assessment.ipynb`](step02/03-Data%20Audit%20and%20Supplement%20Assessment.ipynb) | Updated supplementary dataset audit covering RDKit SMILES validation, canonical structure overlap, new-structure counts, chemical-space comparison, source shift, and potential unit inconsistencies |
+| [`03-Data Audit and Supplement Assessment.ipynb`](step01/03-Data%20Audit%20and%20Supplement%20Assessment.ipynb) | Updated supplementary dataset audit covering RDKit SMILES validation, canonical structure overlap, new-structure counts, chemical-space comparison, source shift, and potential unit inconsistencies |
 | [`04-Classical Baseline-Train_Only.ipynb`](step03/04-Classical%20Baseline-Train_Only.ipynb) | Per-target Morgan-fingerprint features and random-forest models using a fixed 80/20 internal validation split |
 | [`05-Test Prediction.ipynb`](step03/05-Test%20Prediction.ipynb) | Loads the frozen models from notebook 04 and generates predictions for the three unlabeled test rows |
 | [`06-Cross-Source Consistency Analysis.ipynb`](step01/06-Cross-Source%20Consistency%20Analysis.ipynb) | Quantifies cross-source consistency between train and the supplement datasets using duplicate-measurement Δ analysis and frozen-model probes (inference only) |
@@ -232,6 +232,9 @@ These observations are descriptive. They do not establish causality or model per
 ├── step01/
 │   ├── 01-Dataset Overview.ipynb
 │   ├── 02-Classical Baseline.ipynb
+│   ├── 03-Data Audit and Supplement Assessment.ipynb
+│   ├── 04-Classical Baseline-Train_Only.ipynb
+│   ├── 05-Test Prediction.ipynb
 │   ├── 06-Cross-Source Consistency Analysis.ipynb
 │   ├── 07-Split-Strategy-Comparison.ipynb
 │   ├── reference/
@@ -243,7 +246,6 @@ These observations are descriptive. They do not establish causality or model per
 │   └── neurips-open-polymer-prediction-2025/
 │       └── README.md
 ├── step02/
-│   └── 03-Data Audit and Supplement Assessment.ipynb
 ├── step03/
 │   ├── 04-Classical Baseline-Train_Only.ipynb
 │   └── 05-Test Prediction.ipynb
@@ -254,7 +256,7 @@ These observations are descriptive. They do not establish causality or model per
 
 Empty future-stage directories are not tracked by Git until they contain work.
 
-Notebook 03 is a read-only audit and writes no artifact directory. Notebook 04 creates `step01/baseline_artifacts/` locally, including the fitted model bundle and prediction tables. Notebook 06 creates `step01/cross_source_artifacts/` with the consistency tables. Notebook 07 creates `step01/split_artifacts/` with the comparison tables and the saved split indices. Notebook 08 creates `step01/addition_artifacts/` and reads the split indices written by 07. Notebook 09 creates `step01/reweight_artifacts/` and reads the split indices and cluster ids written by 07. The five notebooks under `step02/`, `step03/` and `step04/` keep their inputs and outputs under `step01/`, so moving them did not move any data. All five artifact directories are excluded from version control.
+Notebook 04 creates `step01/baseline_artifacts/` locally, including the fitted model bundle and prediction tables. Notebook 06 creates `step01/cross_source_artifacts/` with the consistency tables. Notebook 07 creates `step01/split_artifacts/` with the comparison tables and the saved split indices. Notebook 08 creates `step01/addition_artifacts/` and reads the split indices written by 07. Notebook 09 creates `step01/reweight_artifacts/` and reads the split indices and cluster ids written by 07. The four notebooks under `step03/` and `step04/` keep their inputs and outputs under `step01/`, so moving them did not move any data. All five artifact directories are excluded from version control.
 
 Five papers in `step01/reference/` are tracked. The scaffold-split study motivates notebook 07, the duplicate-measurement method is reused in notebook 06, the consistency framework underpins the dataset 1 conversion log, and the last two underpin notebooks 08 and 09. Written summaries are stored alongside the notebooks:
 - [`Guo et al. (2024) Scaffold Splits Overestimate Virtual Screening Performance-论文总结与复用方法.docx`](step01/Guo%20et%20al.%20(2024)%20Scaffold%20Splits%20Overestimate%20Virtual%20Screening%20Performance-%E8%AE%BA%E6%96%87%E6%80%BB%E7%BB%93%E4%B8%8E%E5%A4%8D%E7%94%A8%E6%96%B9%E6%B3%95.docx) — nine sections: literature context, core claim, experimental design, results, author conclusions, six reusable methods, five parts that do not transfer, next steps, references. The section on fingerprint width matters for notebook 07: the paper uses 256-bit fingerprints while this project uses 2,048 bits, so the leakage diagnostic here reports a lower maximum Tanimoto for the same structural overlap. A lower p95 is therefore not evidence of a cleaner split.
@@ -294,15 +296,14 @@ Five papers in `step01/reference/` are tracked. The scaffold-split study motivat
    jupyter lab
    ```
 
-5. In `step02/03-Data Audit and Supplement Assessment.ipynb`, run all cells from top to bottom. This is a read-only audit of SMILES validity, canonical structure overlap, label comparability and source shift; it writes no artifacts.
-6. In `step03/04-Classical Baseline-Train_Only.ipynb`, run all cells from top to bottom. This creates `step01/baseline_artifacts/`.
-7. In `step03/05-Test Prediction.ipynb`, run all cells from top to bottom to load the frozen models and write test predictions.
-8. In `step01/06-Cross-Source Consistency Analysis.ipynb`, run all cells from top to bottom to reproduce the cross-source consistency analysis; it reads the frozen artifacts from step 6 and writes `step01/cross_source_artifacts/`.
-9. In `step01/07-Split-Strategy-Comparison.ipynb`, run all cells from top to bottom to reproduce the split comparison; it writes `step01/split_artifacts/`. This notebook needs `umap-learn` and about 12 minutes on 8 cores. The scaffold and cluster groupings are recomputed rather than read from disk, so it has no dependency on steps 6 to 8 beyond the training table.
-10. In `step04/08-Data-Addition-Experiment.ipynb`, run all cells from top to bottom to reproduce the data-addition experiment; it reads `step01/split_artifacts/split_indices.npz` from step 9 and writes `step01/addition_artifacts/`. It needs about 23 minutes on 8 cores, most of it in the threshold sweep in section 7.
-11. In `step04/09-Reweighting-Experiment.ipynb`, run all cells from top to bottom to reproduce the reweighting experiment; it reads `step01/split_artifacts/split_indices.npz` and `step01/split_artifacts/umap_cluster_id.npy` from step 9 and writes `step01/reweight_artifacts/`. It needs about 38 minutes on 8 cores, most of it in the 20-round grid. The rounds and seeds are fixed in the notebook, so the run is deterministic apart from forest randomness.
+5. In `step03/04-Classical Baseline-Train_Only.ipynb`, run all cells from top to bottom. This creates `step01/baseline_artifacts/`.
+6. In `step03/05-Test Prediction.ipynb`, run all cells from top to bottom to load the frozen models and write test predictions.
+7. In `06-Cross-Source Consistency Analysis.ipynb`, run all cells from top to bottom to reproduce the cross-source consistency analysis; it reads the frozen artifacts from step 5 and writes `cross_source_artifacts/`.
+8. In `07-Split-Strategy-Comparison.ipynb`, run all cells from top to bottom to reproduce the split comparison; it writes `split_artifacts/`. This notebook needs `umap-learn` and about 12 minutes on 8 cores. The scaffold and cluster groupings are recomputed rather than read from disk, so it has no dependency on steps 5 to 7 beyond the training table.
+9. In `step04/08-Data-Addition-Experiment.ipynb`, run all cells from top to bottom to reproduce the data-addition experiment; it reads `step01/split_artifacts/split_indices.npz` from step 8 and writes `step01/addition_artifacts/`. It needs about 23 minutes on 8 cores, most of it in the threshold sweep in section 7.
+10. In `step04/09-Reweighting-Experiment.ipynb`, run all cells from top to bottom to reproduce the reweighting experiment; it reads `step01/split_artifacts/split_indices.npz` and `step01/split_artifacts/umap_cluster_id.npy` from step 8 and writes `step01/reweight_artifacts/`. It needs about 38 minutes on 8 cores, most of it in the 20-round grid. The rounds and seeds are fixed in the notebook, so the run is deterministic apart from forest randomness.
 
-Notebooks 01 and 02 resolve data relative to the repository root; notebook 03 resolves it through an explicit `step01` directory. Notebooks 04 through 09 resolve data and artifacts through an explicit `step01` directory, so they can be run from any working directory without copying the competition files.
+Notebooks 01, 02 and 03 resolve data relative to the repository root. Notebooks 04 through 09 resolve data and artifacts through an explicit `step01` directory, so they can be run from any working directory without copying the competition files.
 
 ## Planned Work
 
