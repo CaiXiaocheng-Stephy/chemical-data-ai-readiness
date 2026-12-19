@@ -9,6 +9,7 @@ step01/baseline_artifacts/
 step01/cross_source_artifacts/
 step01/split_artifacts/
 step01/addition_artifacts/
+step01/reweight_artifacts/
 __pycache__/
 *.py[cod]
 .venv/
