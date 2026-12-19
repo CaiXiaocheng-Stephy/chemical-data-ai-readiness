@@ -2,7 +2,7 @@
 
 An applied data-science project investigating how chemical data quality, traceability, missingness, and preprocessing choices affect the reliability of downstream machine-learning predictions.
 
-> **Project status:** Step 01 includes dataset understanding, a supplementary-data audit, and a fixed classical baseline with internal validation. No model comparison, competition score, or external-generalization claim is made.
+> **Project status:** Work is concentrated in Step 01 of the four-step plan: dataset understanding, a supplementary-data audit, a fixed classical baseline with internal validation, and two controlled data experiments. The neural baseline and the short memo are outstanding. No model comparison, competition score, or external-generalization claim is made.
 
 > **Latest update (17 December 2026):** Step 01 now includes a data-addition experiment (notebook 08) that puts the supplementary sources to a controlled test on the frozen scaffold partition. Of the three sources capable of feeding a target, one is adopted (dataset 4 → `FFV`, **+0.187 R2**), and two are rejected (dataset 3 → `Tg`, **−0.019**; dataset 1 → `Tc`, **−0.002**). The rejection is predicted before any model is fitted by a label-free domain-classifier divergence, so the selection rule transfers to the next source.
 >
@@ -22,19 +22,28 @@ Chemical and literature-derived datasets are often small, heterogeneous, incompl
 
 The project does not aim to build a state-of-the-art molecular property predictor. Its main contribution is a reproducible evaluation of data readiness: what is present, what is missing, what is inconsistent, and which transformations improve or distort downstream analysis.
 
+## Research Roadmap
+
+The four steps below are the supervisor's definition of the project. They are recorded verbatim in Chinese so that the scope and sequence stay unambiguous; the English status mapping is in the next section.
+
+**第一步，练习 Open Polymer Challenge（约 6 至 8 周，可与课程并行）**：读懂五个性质的含义、缺失模式、SMILES 表示和训练/测试划分；用经典模型（如梯度提升或随机森林）加一个简单深度学习基线完成多任务预测，并记录可复核的误差；做数据审计，包括重复与规范化、单位与表示不一致、标签缺失、来源或分布偏移；再做第一组受控对比，只改变数据处理（例如 SMILES 规范化、缺失标签处理、异常值规则），模型族保持不变，观察预测如何变化；最后写一份 5 至 8 页的短备忘录，说明发现了哪些数据问题、哪些处理提高了分数、哪些处理可能有害。
+
+**第二步，定义 AI 就绪性与"损害判断"的操作标准（约 4 至 6 周）**：给出适合本课题的质量维度，例如完整性、一致性、来源与实验条件可追溯、单位与条件是否可比、变换是否可复现、是否存在泄漏；预先列出允许的整理与变换操作，以及明确不做的操作；把"损害科学判断"写成可检查的标准，而不是事后解释，例如把不同测量或模拟条件的样本当成同分布、用测试信息做清洗、删除看似异常但化学上合理的点，或为了分数而混合不可比的来源。
+
+**第三步，在实验或文献化学数据上量化影响（约 4 至 5 个月）**：在完成第一步后选定一套公开的实验或文献提取数据集，选择标准是有来源或实验条件差异、体量适合硕士工作、下游预测任务清楚。Open Polymer 数据可作为方法对照，但不作为唯一数据。在同一划分、同一模型族下，只改变数据版本（原始、按规则清洗、不同特征变换），比较预测误差、校准和在来源或条件偏移下的稳定性。模型保持克制，经典机器学习加一个简单深度学习模型即可，不追新架构。报告需要同时给出结果和解释：哪类清洗有效，哪类变换只抬分数却可能伤害判断。
+
+**第四步，写作成稿与交付（约 2 至 3 个月）**。
+
 ## Current Progress
 
-| Stage | Status | Evidence |
+| Supervisor's step | Status | Evidence in this repository |
 |---|---|---|
-| Step 01: Dataset overview, feature preparation, and data audit | Complete | See the Step 01 notebook index below |
-| Step 02: Structure validation and canonicalization | Planned | Not yet implemented |
-| Step 03: Initial classical baseline | Complete | Notebooks 04 and 05 |
-| Step 03: Model comparison and neural baseline | Planned | Not yet implemented |
-| Step 04: Controlled data-processing experiments | Planned | Not yet implemented |
-| Cross-source consistency analysis | Complete | Notebook 06 |
-| Split-strategy comparison | Complete | Notebook 07 |
-| Data-addition experiment | Complete | Notebook 08 |
-| Dataset 1 conversion log | Complete (integration on hold) | `docs/dataset1-conversion-log.md` |
+| Step 01 — Open Polymer Challenge: five properties, missingness, SMILES, splits; classical + simple deep-learning baseline; data audit; first controlled data-processing contrast; 5–8 page memo (6–8 weeks) | **In progress** | Notebooks 01–08, `docs/dataset1-conversion-log.md`; neural baseline and memo outstanding |
+| Step 02 — Operational criteria for AI readiness and harm to scientific judgment (4–6 weeks) | Not yet started | `Scope and Non-Claims` below is a draft, not the specified ex-ante standard |
+| Step 03 — Quantify impact on an experimental or literature dataset (4–5 months) | Not yet started | Open Polymer is the method control, not the sole dataset |
+| Step 04 — Write-up and delivery (2–3 months) | Not yet started | — |
+
+Supporting results already completed inside Step 01: cross-source consistency (notebook 06), split-strategy comparison (notebook 07), data-addition experiment (notebook 08), and the dataset 1 conversion log (integration on hold).
 
 ## Step 01 Notebooks
 
@@ -263,15 +272,22 @@ Four papers in `step01/reference/` are tracked. The scaffold-split study motivat
 
 The notebooks use the current `step01` working directory and do not depend on a machine-specific absolute path.
 
-## Planned Work
+## Outstanding Work
 
-1. ~~Validate SMILES parsing and compare raw versus canonical structures.~~ Done in notebooks 03 and 06.
-2. ~~Quantify missingness patterns and conflicts across targets and supplementary sources.~~ Done in notebooks 03 and 06.
-3. Verify the dataset 1 legacy simulation metadata and the canonical-key mapping, then decide whether the 129 novel structures may be converted into training labels (see the conversion log, §6).
-4. Add block rotation to the grouped splits so that each grouped column carries a mean and a standard deviation, and the ordering of scaffold, cluster and umap can be tested rather than assumed.
-5. Introduce one neural baseline without making model complexity the main contribution.
-6. ~~Run controlled experiments in which only the data version changes.~~ Done in notebook 08.
-7. Evaluate whether apparent score gains are scientifically defensible.
+Step 01:
+1. Introduce one neural baseline without making model complexity the main contribution.
+2. Write the 5–8 page memo: which data problems were found, which processing raised scores, which processing may be harmful.
+3. Verify the dataset 1 legacy simulation metadata and the canonical-key mapping before deciding whether the 129 novel structures may become training labels (conversion log, §6).
+4. Add block rotation to the grouped splits so each grouped column carries a mean and a standard deviation, and the ordering of scaffold, cluster and umap can be tested rather than assumed.
+5. Evaluate whether apparent score gains are scientifically defensible.
+
+Step 02:
+6. Write the ex-ante quality dimensions, the allowed and prohibited transformations, and the checkable harm criteria. The `Scope and Non-Claims` section below is a starting point, not the standard.
+
+Step 03:
+7. Select a public experimental or literature-derived dataset with source or condition differences, a suitable size, and a clear downstream task. Open Polymer remains the method control.
+
+Completed in Step 01: SMILES validation and canonicalization (notebooks 03 and 06), missingness and cross-source conflicts (notebooks 03 and 06), and the first controlled contrast where only the data version changes (notebook 08).
 
 ## Scope and Non-Claims
 
