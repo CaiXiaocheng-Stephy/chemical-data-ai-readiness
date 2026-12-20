@@ -57,6 +57,7 @@ Supporting results already completed inside Step 01: cross-source consistency (n
 | [`06-Cross-Source Consistency Analysis.ipynb`](step01/06-Cross-Source%20Consistency%20Analysis.ipynb) | Quantifies cross-source consistency between train and the supplement datasets using duplicate-measurement Δ analysis and frozen-model probes (inference only) |
 | [`07-Split-Strategy-Comparison.ipynb`](step01/07-Split-Strategy-Comparison.ipynb) | Compares random, scaffold, Butina-cluster and UMAP splits under an identical model and metric to quantify how much each partition changes validation R2 |
 | [`08-Data-Addition-Experiment.ipynb`](step01/08-Data-Addition-Experiment.ipynb) | Holds the notebook 07 scaffold partition fixed and adds supplementary rows one source at a time, to measure whether more data of the same property helps or hurts on the main-table validation fold |
+| [`10-Proposer-Comparison.ipynb`](step01/10-Proposer-Comparison.ipynb) | **Skeleton, not yet executed.** Compares an offline LLM proposer, fixed-seed random search and a minimal TPE search on the same 12-recipe budget, with validation RMSE on the frozen scaffold fold as objective |
 
 Notebooks 04 and 05 form a reproducible train-then-predict sequence. Notebook 04 trains one model per target on rows with observed labels and saves the fitted models, configuration, and validation metrics locally. Notebook 05 loads those frozen artifacts and produces both long- and wide-format predictions. Notebook 06 consumes the same frozen artifacts without retraining: it pairs train with dataset 1 on canonical SMILES to test label provenance, probes supplementary sources with the frozen models to measure cross-source consistency, and audits structural overlap between all sources. A written summary of the initial audit is available in [`docs/step01-data-audit.md`](docs/step01-data-audit.md). The revised audit findings and recommendations are available in [`2026.12.07-Audit Findings and Recommendations - Revised.pdf`](step01/2026.12.07-Audit%20Findings%20and%20Recommendations%20-%20Revised.pdf).
 
@@ -82,21 +83,26 @@ The random 80/20 split above is a row-level split, so near-duplicate polymers ca
 
 Four partitions are compared. `random` is the reference used in notebook 04. `scaffold` groups by Bemis-Murcko scaffold. `cluster` groups by Butina hierarchical clustering on Tanimoto distance at a cutoff of 0.4. `umap` embeds the precomputed distance matrix into two dimensions and clusters the embedding with KMeans. The three grouped partitions are each reduced to 14 blocks so that partition granularity cannot be mistaken for leakage.
 
-| Target | R2 random | R2 scaffold | R2 cluster | R2 umap | Inflation |
-|---|---:|---:|---:|---:|---:|
-| `Tg` | 0.603 | 0.181 | 0.587 | 0.088 | 0.52 |
-| `FFV` | 0.708 | 0.336 | 0.171 | 0.591 | 0.54 |
-| `Tc` | 0.710 | 0.606 | 0.077 | 0.023 | 0.69 |
-| `Density` | 0.674 | 0.305 | 0.098 | 0.277 | 0.58 |
-| `Rg` | 0.677 | 0.638 | 0.343 | 0.071 | 0.61 |
+| Target | R2 random | R2 scaffold | R2 cluster | R2 umap | Drop vs scaffold | Worst-case drop |
+|---|---:|---:|---:|---:|---:|---:|
+| `Tg` | 0.603 | 0.181 | 0.587 | 0.088 | 0.422 | 0.52 |
+| `FFV` | 0.708 | 0.336 | 0.171 | 0.591 | 0.372 | 0.54 |
+| `Tc` | 0.710 | 0.606 | 0.077 | 0.023 | 0.103 | 0.69 |
+| `Density` | 0.674 | 0.305 | 0.098 | 0.277 | 0.369 | 0.58 |
+| `Rg` | 0.677 | 0.638 | 0.343 | 0.071 | 0.040 | 0.61 |
 
-`Inflation` is the largest R2 drop from `random` across the three grouped columns, so it is the worst-case correction rather than the average one.
+Two conventions are kept separate, because they answer different questions. **Drop vs scaffold** is the
+scaffold-partition correction used by the three-partition comparison in the roadmap; it ranges from 0.040
+to 0.422. **Worst-case drop** is the largest R2 drop from `random` across all three grouped columns, which
+falls on cluster or umap for most targets; it ranges from 0.52 to 0.69. The older text called the second
+number simply "inflation". Reporting only that number would overstate the scaffold-specific correction, so
+both columns are now shown.
 
 The mechanism is visible before any model is fitted. For each validation molecule, the largest Tanimoto similarity to any training molecule has a 95th percentile of **1.000** under the random split, meaning at least 5% of the validation set has an exact structural duplicate in training. The same statistic is 0.772 for scaffold, 0.617 for cluster and 0.752 for umap.
 
 Three findings follow, and the third is a limitation rather than a result.
 
-1. **The random split overstates R2 by 0.52 to 0.69 across all five targets.** Every grouped column is lower than `random` on every target, and all fifteen delta values are negative. The correction is a property of the partition, not of the model.
+1. **Every grouped column scores lower than `random` on every target.** All fifteen delta values are negative. The correction is a property of the partition, not of the model. Against scaffold specifically the drop is 0.040 to 0.422; against the worst grouped column it is 0.52 to 0.69.
 2. **Scaffold separation works on this data but does not rank above the other regroupings.** The scaffold p95 sits 0.228 below random, well past the reporting threshold, so the scaffold column is a genuine structure split. It sits only 0.020 above umap, which is too close to support the claim that one is stricter than the other.
 3. **The ordering of the three regroupings is not reportable yet.** Each grouped column is a single run, and block sizes span 301 to 1,359 molecules, so a different choice of validation blocks moves R2 by more than the difference between strategies. Cluster is the worst split for `Tc` (0.077 against 0.606 for scaffold) and the best for `Tg` (0.587 against 0.181). Block rotation, five folds per grouping, is the next change and will attach error bars to these columns.
 
@@ -210,6 +216,7 @@ These observations are descriptive. They do not establish causality or model per
 │   ├── 06-Cross-Source Consistency Analysis.ipynb
 │   ├── 07-Split-Strategy-Comparison.ipynb
 │   ├── 08-Data-Addition-Experiment.ipynb
+│   ├── 10-Proposer-Comparison.ipynb
 │   ├── reference/
 │   │   ├── Combining IC50 or Ki Values from Different Sources Is a Source of Significant Noise.pdf
 │   │   ├── Enhancing molecular property prediction.pdf
@@ -269,6 +276,7 @@ Four papers in `step01/reference/` are tracked. The scaffold-split study motivat
 7. In `06-Cross-Source Consistency Analysis.ipynb`, run all cells from top to bottom to reproduce the cross-source consistency analysis; it reads the frozen artifacts from step 5 and writes `cross_source_artifacts/`.
 8. In `07-Split-Strategy-Comparison.ipynb`, run all cells from top to bottom to reproduce the split comparison; it writes `split_artifacts/`. This notebook needs `umap-learn` and about 12 minutes on 8 cores. The scaffold and cluster groupings are recomputed rather than read from disk, so it has no dependency on steps 5 to 7 beyond the training table.
 9. In `08-Data-Addition-Experiment.ipynb`, run all cells from top to bottom to reproduce the data-addition experiment; it reads `split_artifacts/split_indices.npz` from step 8 and writes `addition_artifacts/`. It needs about 23 minutes on 8 cores, most of it in the threshold sweep in section 7.
+10. `10-Proposer-Comparison.ipynb` is a skeleton and has **not** been run. Its search space and evaluation path were checked with a 3-proposal × 2-seed smoke test. A full run needs 12 proposals × 3 proposers × 5 forest seeds, writes `proposer_artifacts/`, and takes roughly 15–25 minutes. Expectations and boundaries are written before the run; section 9 is a placeholder for the measured result.
 
 The notebooks use the current `step01` working directory and do not depend on a machine-specific absolute path.
 
@@ -295,7 +303,7 @@ This repository demonstrates data understanding, auditing, and an initial intern
 
 - No competition leaderboard result is reported.
 - Internal validation metrics are not external-test performance.
-- The baseline R2 values are random-split results. Notebook 07 measures the inflation and finds it to be 0.52 to 0.69 in R2, so those values should not be read as estimates of generalization.
+- The baseline R2 values are random-split results. Notebook 07 finds a 0.040 to 0.422 R2 drop against scaffold and a 0.52 to 0.69 worst-case drop, so those values should not be read as estimates of generalization.
 - The three-row public test table is used only to verify the prediction workflow, not to estimate generalization.
 - The repository is a work in progress, not a complete thesis contribution.
 - The project does not yet establish which preprocessing choices improve real chemical predictions.
