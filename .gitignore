@@ -11,6 +11,7 @@ step01/split_artifacts/
 step01/addition_artifacts/
 step01/reweight_artifacts/
 step01/proposer_artifacts/
+step01/dorami_artifacts/
 __pycache__/
 *.py[cod]
 .venv/

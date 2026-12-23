@@ -4,7 +4,7 @@ An applied data-science project investigating how chemical data quality, traceab
 
 > **Project status:** Work is concentrated in Step 01 of the four-step plan: dataset understanding, a supplementary-data audit, a fixed classical baseline with internal validation, and three controlled data experiments. The neural baseline and the short memo are outstanding. No model comparison, competition score, or external-generalization claim is made.
 
-> **Latest update (23 December 2026):** Step 01 now includes a reweighting experiment (notebook 09) and an executed proposer comparison (notebook 10), both on the frozen scaffold partition. Notebook 09 sweeps the share of each supplementary source and fits the exponential loss law: dataset 4 still improves `FFV` at share 0.75 (**+0.231 R2**, no floor reached), dataset 1 has a narrow low-share benefit for `Tc` that reverses at higher shares, and dataset 3 is negative as a whole but its 18 far-cluster rows beat the baseline by 4.58 seed spreads, falsifying the consistency gate for this split. Notebook 10 compares an offline LLM proposer, random search and a minimal TPE at the same 12-recipe budget; the best objective is tied, and the LLM's advantage is reaching it on step 1 and having the higher mean.
+> **Latest update (23 December 2026):** Step 01 now includes the supervisor's first requested feedback-loop method (notebook 11, DoReMi / Boosting adaptive reweighting), alongside the reweighting experiment (notebook 09) and the executed proposer comparison (notebook 10), all on the frozen scaffold partition. Notebook 11 updates four source weights and 14 cluster weights from measured validation errors over 20 rounds. The block weights track hard clusters (`r = 0.867`), but the source weights move against the earlier findings — `d3` rises to 1.501 and `d4` falls to 0.401 — and no source-fed target improves beyond the two-spread bar; the only large significant deltas are on the two control targets with no supplementary source (`Density` +0.106 R2, `Rg` −0.068 R2). Notebook 09 sweeps the share of each supplementary source and fits the exponential loss law: dataset 4 still improves `FFV` at share 0.75 (**+0.231 R2**, no floor reached), dataset 1 has a narrow low-share benefit for `Tc` that reverses at higher shares, and dataset 3 is negative as a whole but its 18 far-cluster rows beat the baseline by 4.58 seed spreads, falsifying the consistency gate for this split. Notebook 10 compares an offline LLM proposer, random search and a minimal TPE at the same 12-recipe budget; the best objective is tied, and the LLM's advantage is reaching it on step 1 and having the higher mean.
 >
 > **Update (17 December 2026):** Step 01 now includes a data-addition experiment (notebook 08) that puts the supplementary sources to a controlled test on the frozen scaffold partition. Of the three sources capable of feeding a target, one is adopted (dataset 4 → `FFV`, **+0.187 R2**), and two are rejected (dataset 3 → `Tg`, **−0.019**; dataset 1 → `Tc`, **−0.002**). The rejection is predicted before any model is fitted by a label-free domain-classifier divergence, so the selection rule transfers to the next source.
 >
@@ -45,7 +45,7 @@ The four steps below are the supervisor's definition of the project. They are re
 | Step 03 — Quantify impact on an experimental or literature dataset (4–5 months) | Not yet started | Open Polymer is the method control, not the sole dataset |
 | Step 04 — Write-up and delivery (2–3 months) | Not yet started | — |
 
-Supporting results already completed inside Step 01: cross-source consistency (notebook 06), split-strategy comparison (notebook 07), data-addition experiment (notebook 08), and the dataset 1 conversion log (integration on hold).
+Supporting results already completed inside Step 01: cross-source consistency (notebook 06), split-strategy comparison (notebook 07), data-addition experiment (notebook 08), share/reweighting experiments (notebooks 09–11), and the dataset 1 conversion log (integration on hold). The second supervisor-requested method — an online LLM optimiser receiving validation MAE over 20–30 rounds — is not yet implemented.
 
 ## Step 01 Notebooks
 
@@ -61,6 +61,7 @@ Supporting results already completed inside Step 01: cross-source consistency (n
 | [`08-Data-Addition-Experiment.ipynb`](step01/08-Data-Addition-Experiment.ipynb) | Holds the notebook 07 scaffold partition fixed and adds supplementary rows one source at a time, to measure whether more data of the same property helps or hurts on the main-table validation fold |
 | [`09-Reweighting-Experiment.ipynb`](step01/09-Reweighting-Experiment.ipynb) | Holds the notebook 07 scaffold partition fixed and sweeps the share of each supplementary source, fits the exponential loss law, and tests the consistency gate set by notebook 06 |
 | [`10-Proposer-Comparison.ipynb`](step01/10-Proposer-Comparison.ipynb) | Compares an offline LLM proposer, fixed-seed random search and a minimal TPE search on the same 12-recipe budget, with validation RMSE on the frozen scaffold fold as objective |
+| [`11-DoReMi-Reweighting.ipynb`](step01/11-DoReMi-Reweighting.ipynb) | Implements the error-driven feedback loop: four source weights (`train`, `d1`, `d3`, `d4`) and 14 cluster weights are updated from measured validation errors over 20 rounds, with 5-seed formal evaluation at rounds 0 and 20 |
 
 Notebooks 04 and 05 form a reproducible train-then-predict sequence. Notebook 04 trains one model per target on rows with observed labels and saves the fitted models, configuration, and validation metrics locally. Notebook 05 loads those frozen artifacts and produces both long- and wide-format predictions. Notebook 06 consumes the same frozen artifacts without retraining: it pairs train with dataset 1 on canonical SMILES to test label provenance, probes supplementary sources with the frozen models to measure cross-source consistency, and audits structural overlap between all sources. A written summary of the initial audit is available in [`docs/step01-data-audit.md`](docs/step01-data-audit.md). The revised audit findings and recommendations are available in [`2026.12.07-Audit Findings and Recommendations - Revised.pdf`](step01/2026.12.07-Audit%20Findings%20and%20Recommendations%20-%20Revised.pdf).
 
@@ -230,6 +231,46 @@ Three cautions govern the reading:
 
 ![Objective by proposal step](figures/proposer-budget-curves.png)
 
+## DoReMi / Boosting Adaptive Reweighting
+
+Notebook 11 implements the first method named in the supervisor's follow-up: **train with the current source
+weights, measure validation error per source and per scaffold cluster, and upweight the worse ones next round**.
+Unlike notebooks 08–10, all four sources (`train`, `d1`, `d3`, `d4`) carry one shared weight vector, with a
+second weight vector over the 14 UMAP blocks from notebook 07. The update is
+`w <- clip(w * exp(eta * (e_norm - 1)), 0.25, 4)` then renormalised, with `eta = 0.5` and `e_norm` the
+source's or block's validation RMSE divided by its round-0 value. The proxy uses one forest seed per target
+per round; rounds 0 and 20 are evaluated on five seeds.
+
+| target | R2 round 0 | R2 round 20 | delta R2 | delta in seed spreads |
+|---|---:|---:|---:|---:|
+| Tg | 0.1531 | 0.1699 | +0.0168 | +1.81 |
+| FFV | 0.5129 | 0.4948 | -0.0181 | -0.90 |
+| Tc | 0.5941 | 0.5945 | +0.0004 | +0.04 |
+| Density (control) | 0.2842 | 0.3899 | **+0.1057** | **+5.41** |
+| Rg (control) | 0.6496 | 0.5815 | **-0.0681** | **-4.15** |
+
+Three findings govern the reading:
+
+1. **The source weights moved against the measured evidence.** Final weights are `train` 1.123, `d1` 0.975,
+   `d3` 1.501, `d4` 0.401. Notebooks 08 and 09 established `d4 -> FFV` as the strong gain (+0.187 / +0.231 R2)
+   and `d3 -> Tg` as harmful. A hard-example criterion rewards `d3` because its rows are genuinely hard to
+   predict on the main-table fold, and suppresses `d4` because its rows are easy. No source-fed target clears
+   the two-spread bar; `FFV` loses 0.018 R2 as `d4` is downweighted. The proxy objective bottoms out at round
+   11 (0.9166 vs 0.9193 at round 0) and degrades to 0.9480 by round 19.
+2. **The block weights behaved as designed.** `corr(round-0 block error, final block weight) = 0.867` across
+   the 12 blocks with enough validation rows (weights span 0.248–1.622). The loop does concentrate on hard
+   clusters; the failure is in the source-level signal, not the update mechanics.
+3. **The only large significant shifts landed on the controls.** `Density` and `Rg` have no supplementary
+   source, so their +0.106 and −0.068 R2 changes come purely from block reweighting of the main table. Row
+   reweighting is a real intervention on this dataset — larger than the source-mixing effects in 08 — and its
+   sign is not predictable in advance. This is why the source-fed deltas must be read against the controls.
+
+The result is a negative control for hard-example reweighting on this data, not a claim that adaptive
+reweighting cannot work. Method lineage and the DoGE contrast are recorded in notebook 11, section 3. One
+split, one model family, one `eta` pair and one proxy seed; no reference-model subtraction as in DoReMi.
+
+![Final source and block weights](figures/dorami-weights.png)
+
 ## Dataset
 
 Step 01 uses the public training files from the completed Kaggle competition [NeurIPS Open Polymer Prediction 2025](https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025).
@@ -292,6 +333,7 @@ These observations are descriptive. They do not establish causality or model per
 │   ├── addition-r2.png
 │   ├── d3-proximity.png
 │   ├── d3-threshold-sensitivity.png
+│   ├── dorami-weights.png
 │   ├── proposer-budget-curves.png
 │   ├── reweight-cells.png
 │   ├── reweight-loss-vs-r.png
@@ -310,9 +352,12 @@ These observations are descriptive. They do not establish causality or model per
 │   ├── 08-Data-Addition-Experiment.ipynb
 │   ├── 09-Reweighting-Experiment.ipynb
 │   ├── 10-Proposer-Comparison.ipynb
+│   ├── 11-DoReMi-Reweighting.ipynb
 │   ├── reference/
 │   │   ├── Combining IC50 or Ki Values from Different Sources Is a Source of Significant Noise.pdf
 │   │   ├── Data Mixing Laws.pdf
+│   │   ├── DoGE：Domain Reweighting with Generalization Estimation.pdf
+│   │   ├── DoReMi：Optimizing Data Mixtures Speeds Up Language.pdf
 │   │   ├── Enhancing molecular property prediction.pdf
 │   │   ├── Guo, Q., Hernandez-Hernandez, S., & Ballester, P. J. (2024). Scaffold Splits Overestimate Virtual Screening Performance..pdf
 │   │   └── The Data Addition Dilemma.pdf
@@ -325,14 +370,16 @@ These observations are descriptive. They do not establish causality or model per
 
 Empty future-stage directories are not tracked by Git until they contain work.
 
-Notebook 04 creates `step01/baseline_artifacts/` locally, including the fitted model bundle and prediction tables. Notebook 06 creates `step01/cross_source_artifacts/` with the consistency tables. Notebook 07 creates `step01/split_artifacts/` with the comparison tables and the saved split indices. Notebook 08 creates `step01/addition_artifacts/` and reads the split indices written by 07. Notebook 09 creates `step01/reweight_artifacts/` and reads the split indices and cluster ids written by 07. Notebook 10 creates `step01/proposer_artifacts/` and reads the frozen `r = 0` baselines written by 09. All six artifact directories are excluded from version control.
+Notebook 04 creates `step01/baseline_artifacts/` locally, including the fitted model bundle and prediction tables. Notebook 06 creates `step01/cross_source_artifacts/` with the consistency tables. Notebook 07 creates `step01/split_artifacts/` with the comparison tables and the saved split indices. Notebook 08 creates `step01/addition_artifacts/` and reads the split indices written by 07. Notebook 09 creates `step01/reweight_artifacts/` and reads the split indices and cluster ids written by 07. Notebook 10 creates `step01/proposer_artifacts/` and reads the frozen `r = 0` baselines written by 09. Notebook 11 creates `step01/dorami_artifacts/` and reads the split indices and cluster ids written by 07. All seven artifact directories are excluded from version control.
 
-Five papers in `step01/reference/` are tracked. The scaffold-split study motivates notebook 07, the duplicate-measurement method is reused in notebook 06, the consistency framework underpins the dataset 1 conversion log, and the last two underpin notebooks 08–10. Written summaries are stored alongside the notebooks:
+Seven papers in `step01/reference/` are tracked. The scaffold-split study motivates notebook 07, the duplicate-measurement method is reused in notebook 06, the consistency framework underpins the dataset 1 conversion log, and the next two underpin notebooks 08–10. The last two underpin notebook 11. Written summaries are stored alongside the notebooks:
 - [`Guo et al. (2024) Scaffold Splits Overestimate Virtual Screening Performance-论文总结与复用方法.docx`](step01/Guo%20et%20al.%20(2024)%20Scaffold%20Splits%20Overestimate%20Virtual%20Screening%20Performance-%E8%AE%BA%E6%96%87%E6%80%BB%E7%BB%93%E4%B8%8E%E5%A4%8D%E7%94%A8%E6%96%B9%E6%B3%95.docx) — nine sections: literature context, core claim, experimental design, results, author conclusions, six reusable methods, five parts that do not transfer, next steps, references. The section on fingerprint width matters for notebook 07: the paper uses 256-bit fingerprints while this project uses 2,048 bits, so the leakage diagnostic here reports a lower maximum Tanimoto for the same structural overlap. A lower p95 is therefore not evidence of a cleaner split.
 - The duplicate-measurement summary used by notebook 06 follows the same structure.
 - [`Parrondo-Pizarro et al. (2025)`](step01/reference/Enhancing%20molecular%20property%20prediction.pdf) — *J. Cheminform.* 17:163, the data consistency assessment framework. Its operational rule is used throughout the conversion log: datasets spanning distinct chemical space with consistent shared-compound annotations reflect different sampling and can be merged, whereas datasets covering similar chemical space with systematically offset shared-compound annotations reflect different measurement conditions and must be modelled separately.
 - [`Shen, Raji & Chen (2024)`](step01/reference/The%20Data%20Addition%20Dilemma.pdf) — *Proceedings of Machine Learning Research* 252:1–43 (MLHC). Formalises why adding a source can raise the train–test divergence even as the sample count grows, and recommends selecting sources by a domain-classifier divergence score rather than by size. It underwrites notebook 08: the primary readout must stay on the reference partition of the main table, because performance measured on the added source itself cannot detect the degradation the paper documents. Notebook 08 implements the label-free Score X variant, which the paper reports as within 0.001 of the joint Score XY — that equivalence is what makes the criterion usable on a 46-label source.
 - [`Ye et al. (2024) Data Mixing Laws`](step01/reference/Data%20Mixing%20Laws.pdf) — ICML 2024. Gives the empirical form `L_i(r) = c_i + k_i · exp(Σ_j t_ij · r_j)` that notebook 09 fits to validation MSE against supplementary share. A negative `t_ij` means the source helps the target; a positive one means it conflicts. The paper's caveats are carried into notebooks 09 and 10: the fitted ranking depends on model size and training length, so a share found here is not portable to another model.
+- [`Xie et al. (2023) DoReMi`](step01/reference/DoReMi%EF%BC%9AOptimizing%20Data%20Mixtures%20Speeds%20Up%20Language.pdf) — NeurIPS 2023, arXiv:2305.10429. Optimises domain mixtures with a multiplicative excess-loss update (`w <- w * exp(eta * excess_loss)`) applied to a small proxy model; built on [Group DRO (Sagawa et al., ICLR 2020)](https://openreview.net/forum?id=ryxguJrVus) and the same multiplicative lineage as [Boosting (Freund & Schapire, *JCSS* 55:119–139, 1997)](https://doi.org/10.1006/jcss.1997.1504). Notebook 11 adapts this rule to source and cluster weights on a random forest, using normalised validation RMSE in place of excess loss against a reference model.
+- [`Fan, Pagliardini & Jaggi (2023) DoGE`](step01/reference/DoGE%EF%BC%9ADomain%20Reweighting%20with%20Generalization%20Estimation.pdf) — arXiv:2310.15393. Upweights domains by gradient alignment with the target rather than by error, i.e. helpful domains instead of hard ones. It is the deliberate contrast to notebook 11: the hard-example rule upweighted the harmful `d3` source and downweighted the helpful `d4` source, exactly the failure mode gradient alignment avoids.
 
 ## Reproduce Step 01
 
@@ -373,6 +420,7 @@ Five papers in `step01/reference/` are tracked. The scaffold-split study motivat
 9. In `08-Data-Addition-Experiment.ipynb`, run all cells from top to bottom to reproduce the data-addition experiment; it reads `split_artifacts/split_indices.npz` from step 8 and writes `addition_artifacts/`. It needs about 23 minutes on 8 cores, most of it in the threshold sweep in section 7.
 10. In `09-Reweighting-Experiment.ipynb`, run all cells from top to bottom to reproduce the reweighting experiment; it reads `split_artifacts/split_indices.npz` and `split_artifacts/umap_cluster_id.npy` from step 9 and writes `reweight_artifacts/`. It needs about 38 minutes on 8 cores for 20 rounds × 5 forest seeds, most of it in the FFV share grid.
 11. In `10-Proposer-Comparison.ipynb`, run all cells from top to bottom to reproduce the proposer comparison; it reads `split_artifacts/split_indices.npz`, `split_artifacts/umap_cluster_id.npy` and the frozen `r = 0` baselines written by step 10, and writes `proposer_artifacts/` plus `figures/proposer-budget-curves.png`. It needs about 28 minutes on 8 cores for 12 proposals × 3 proposers × 5 forest seeds, with caching across repeated `(target, share, mode)` cells. No API key or optuna is required.
+12. In `11-DoReMi-Reweighting.ipynb`, run all cells from top to bottom to reproduce the adaptive reweighting loop; it reads `split_artifacts/split_indices.npz` and `split_artifacts/umap_cluster_id.npy` from step 8 and writes `dorami_artifacts/` plus `figures/dorami-weights.png`. It needs about 31 minutes on 8 cores for 20 rounds of proxy fits plus 5-seed formal evaluations at rounds 0 and 20.
 
 The notebooks use the current `step01` working directory and do not depend on a machine-specific absolute path.
 
