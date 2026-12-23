@@ -2,9 +2,11 @@
 
 An applied data-science project investigating how chemical data quality, traceability, missingness, and preprocessing choices affect the reliability of downstream machine-learning predictions.
 
-> **Project status:** Work is concentrated in Step 01 of the four-step plan: dataset understanding, a supplementary-data audit, a fixed classical baseline with internal validation, and two controlled data experiments. The neural baseline and the short memo are outstanding. No model comparison, competition score, or external-generalization claim is made.
+> **Project status:** Work is concentrated in Step 01 of the four-step plan: dataset understanding, a supplementary-data audit, a fixed classical baseline with internal validation, and three controlled data experiments. The neural baseline and the short memo are outstanding. No model comparison, competition score, or external-generalization claim is made.
 
-> **Latest update (17 December 2026):** Step 01 now includes a data-addition experiment (notebook 08) that puts the supplementary sources to a controlled test on the frozen scaffold partition. Of the three sources capable of feeding a target, one is adopted (dataset 4 → `FFV`, **+0.187 R2**), and two are rejected (dataset 3 → `Tg`, **−0.019**; dataset 1 → `Tc`, **−0.002**). The rejection is predicted before any model is fitted by a label-free domain-classifier divergence, so the selection rule transfers to the next source.
+> **Latest update (23 December 2026):** Step 01 now includes a reweighting experiment (notebook 09) and an executed proposer comparison (notebook 10), both on the frozen scaffold partition. Notebook 09 sweeps the share of each supplementary source and fits the exponential loss law: dataset 4 still improves `FFV` at share 0.75 (**+0.231 R2**, no floor reached), dataset 1 has a narrow low-share benefit for `Tc` that reverses at higher shares, and dataset 3 is negative as a whole but its 18 far-cluster rows beat the baseline by 4.58 seed spreads, falsifying the consistency gate for this split. Notebook 10 compares an offline LLM proposer, random search and a minimal TPE at the same 12-recipe budget; the best objective is tied, and the LLM's advantage is reaching it on step 1 and having the higher mean.
+>
+> **Update (17 December 2026):** Step 01 now includes a data-addition experiment (notebook 08) that puts the supplementary sources to a controlled test on the frozen scaffold partition. Of the three sources capable of feeding a target, one is adopted (dataset 4 → `FFV`, **+0.187 R2**), and two are rejected (dataset 3 → `Tg`, **−0.019**; dataset 1 → `Tc`, **−0.002**). The rejection is predicted before any model is fitted by a label-free domain-classifier divergence, so the selection rule transfers to the next source.
 >
 > **Update (16 December 2026):** Step 01 now includes a written conversion log for dataset 1 ([`docs/dataset1-conversion-log.md`](docs/dataset1-conversion-log.md), plus [`EN`](docs/dataset1-conversion-log-EN.md) / [`PDF`](docs/dataset1-conversion-log-EN.pdf)). It covers structural overlap (737 shared, 129 novel), the three discrepant label pairs and which aggregation rule explains them, two-sample KS with a tie-aware permutation p, the high-value tail, and the checklist derived from Parrondo-Pizarro et al. (2025). Dataset 1 remains **on hold** for integration until the legacy simulation metadata and the canonical-key mapping are verified.
 >
@@ -57,6 +59,7 @@ Supporting results already completed inside Step 01: cross-source consistency (n
 | [`06-Cross-Source Consistency Analysis.ipynb`](step01/06-Cross-Source%20Consistency%20Analysis.ipynb) | Quantifies cross-source consistency between train and the supplement datasets using duplicate-measurement Δ analysis and frozen-model probes (inference only) |
 | [`07-Split-Strategy-Comparison.ipynb`](step01/07-Split-Strategy-Comparison.ipynb) | Compares random, scaffold, Butina-cluster and UMAP splits under an identical model and metric to quantify how much each partition changes validation R2 |
 | [`08-Data-Addition-Experiment.ipynb`](step01/08-Data-Addition-Experiment.ipynb) | Holds the notebook 07 scaffold partition fixed and adds supplementary rows one source at a time, to measure whether more data of the same property helps or hurts on the main-table validation fold |
+| [`09-Reweighting-Experiment.ipynb`](step01/09-Reweighting-Experiment.ipynb) | Holds the notebook 07 scaffold partition fixed and sweeps the share of each supplementary source, fits the exponential loss law, and tests the consistency gate set by notebook 06 |
 | [`10-Proposer-Comparison.ipynb`](step01/10-Proposer-Comparison.ipynb) | Compares an offline LLM proposer, fixed-seed random search and a minimal TPE search on the same 12-recipe budget, with validation RMSE on the frozen scaffold fold as objective |
 
 Notebooks 04 and 05 form a reproducible train-then-predict sequence. Notebook 04 trains one model per target on rows with observed labels and saves the fitted models, configuration, and validation metrics locally. Notebook 05 loads those frozen artifacts and produces both long- and wide-format predictions. Notebook 06 consumes the same frozen artifacts without retraining: it pairs train with dataset 1 on canonical SMILES to test label provenance, probes supplementary sources with the frozen models to measure cross-source consistency, and audits structural overlap between all sources. A written summary of the initial audit is available in [`docs/step01-data-audit.md`](docs/step01-data-audit.md). The revised audit findings and recommendations are available in [`2026.12.07-Audit Findings and Recommendations - Revised.pdf`](step01/2026.12.07-Audit%20Findings%20and%20Recommendations%20-%20Revised.pdf).
@@ -140,6 +143,59 @@ Four things are worth stating.
 One caveat governs the magnitudes. The single-cell seed spread on `Tg` is 0.006 to 0.016, which is the same size as the dataset 3 effect. The sign of that effect is stable across six configurations and is corroborated by two independent divergence measures, so it is reported as a directional result rather than a measured quantity. The dataset 4 gain is far outside seed noise and is not subject to this caveat.
 
 A control confirms the pipeline: the notebook's `train` rows reproduce notebook 07's scaffold column to four decimals when 07's single-seed configuration is used, so the small offsets between the two notebooks are a seed-policy difference (07 fits once at seed 42; 08 averages five seeds) and not a divergence in the feature or model path.
+
+## Reweighting Experiment
+
+Notebook 08 measured two shares per source: zero and one. Notebook 09 fills in the curve. The scaffold
+partition from 07 and the leakage guard from 08 are read from disk unchanged; the only moving part is the
+share of the supplementary source in the training bootstrap. Each round fits five forest seeds and the
+fitted object is validation MSE, because the exponential loss law from Ye et al. (2024) is defined on loss
+rather than R2.
+
+The consistency gate from notebook 06 is applied before fitting: a source whose probe ratio exceeds 1.2 is
+locked. Only dataset 3 is locked (1.319); dataset 1 (0.829) and dataset 4 (0.969) are free. The 20 rounds
+are a fixed grid, not an adaptive search — the `Tg` seed spread is the same size as the dataset 3 effect,
+so an adaptive search would follow noise.
+
+| Source → target | Best round | Share | Δ R2 | In seed spreads |
+|---|---|---:|---:|---:|
+| Dataset 4 → `FFV` | whole source | 0.75 | **+0.2313** | +31.65 |
+| Dataset 1 → `Tc` | whole source | 0.10 | +0.0109 | +3.82 |
+| Dataset 3 → `Tg`, far clusters only | 18 rows | 0.101 | +0.0667 | +4.58 |
+| Dataset 3 → `Tg`, whole source | 46 rows | 0.101 | −0.0160 | −1.07 |
+
+Three results change the reading of notebook 08.
+
+1. **Dataset 4 has not reached its floor.** R2 rises from 0.326 at zero share to 0.557 at 0.75, and the
+   fitted exponential has its minimum at `r ≈ 0.9`, outside the tested range. Notebook 08's +0.187 at its
+   0.132 share is not a ceiling; it is a point on a still-rising curve.
+2. **Dataset 1 has a narrow low-share benefit.** At 0.10 it gains 3.82 seed spreads, at 0.20 it is flat,
+   and at 0.324 and 0.50 it loses. Notebook 08 tested only the losing end. The fitted law calls the source
+   harmful overall (`t = +3.61`), but that sign hides the low-share point, so both are reported.
+3. **The consistency gate is falsified for this split.** The rule was written before the run: a locked
+   source that beats the baseline by two seed spreads in any probe round means the gate is wrong. Dataset
+   3's 18 far-cluster rows clear that bar at 4.58 spreads, raising `Tg` from 0.1659 to 0.2326 at the same
+   share where all 46 rows lose. Its 28 near-cluster rows fall to 0.1227 — a 7.45-spread gap in RMSE
+   between the two halves. This reverses notebook 08's row-level reading, where proximity filtering made
+   the loss smaller. The two cuts are different (Tanimoto row-level versus UMAP block-level), so both can
+   hold. Dataset 3 as a whole remains negative at every whole-source share tried; the cluster probe is a
+   separate finding, not a reinstatement of the source.
+
+| Source → target | Law fit r2 | Fitted `t` | Shape supported | Reading |
+|---|---:|---:|---|---|
+| Dataset 4 → `FFV` | 0.9443 | −16.87 | yes | Helps; minimum beyond the tested range |
+| Dataset 1 → `Tc` | 0.7441 | +3.61 | no | Hurts overall; low-share point not represented |
+| Dataset 3 → `Tg` | 0.867 | +0.168 | not testable | Only three whole-source points |
+
+![Validation loss against supplementary share](figures/reweight-loss-vs-r.png)
+
+Two limits apply. Sample weights upsample rows rather than enlarge the source, so a forest that memorises
+repeated rows can move either way for reasons unrelated to the reference distribution. And the fitted `t`
+describes this split and this model, not a property of the source — Ye et al. report that mixture rankings
+change with model size and training length. Repeating the far-cluster result on a second scaffold partition
+is the next check.
+
+![Supplementary rows per cluster and target](figures/reweight-cells.png)
 
 ## Proposer Comparison
 
@@ -236,6 +292,9 @@ These observations are descriptive. They do not establish causality or model per
 │   ├── addition-r2.png
 │   ├── d3-proximity.png
 │   ├── d3-threshold-sensitivity.png
+│   ├── proposer-budget-curves.png
+│   ├── reweight-cells.png
+│   ├── reweight-loss-vs-r.png
 │   ├── split-r2-comparison.png
 │   └── step01-target-availability.png
 ├── src/
@@ -249,9 +308,11 @@ These observations are descriptive. They do not establish causality or model per
 │   ├── 06-Cross-Source Consistency Analysis.ipynb
 │   ├── 07-Split-Strategy-Comparison.ipynb
 │   ├── 08-Data-Addition-Experiment.ipynb
+│   ├── 09-Reweighting-Experiment.ipynb
 │   ├── 10-Proposer-Comparison.ipynb
 │   ├── reference/
 │   │   ├── Combining IC50 or Ki Values from Different Sources Is a Source of Significant Noise.pdf
+│   │   ├── Data Mixing Laws.pdf
 │   │   ├── Enhancing molecular property prediction.pdf
 │   │   ├── Guo, Q., Hernandez-Hernandez, S., & Ballester, P. J. (2024). Scaffold Splits Overestimate Virtual Screening Performance..pdf
 │   │   └── The Data Addition Dilemma.pdf
@@ -264,13 +325,14 @@ These observations are descriptive. They do not establish causality or model per
 
 Empty future-stage directories are not tracked by Git until they contain work.
 
-Notebook 04 creates `step01/baseline_artifacts/` locally, including the fitted model bundle and prediction tables. Notebook 06 creates `step01/cross_source_artifacts/` with the consistency tables. Notebook 07 creates `step01/split_artifacts/` with the comparison tables and the saved split indices. Notebook 08 creates `step01/addition_artifacts/` and reads the split indices written by 07. All four artifact directories are excluded from version control.
+Notebook 04 creates `step01/baseline_artifacts/` locally, including the fitted model bundle and prediction tables. Notebook 06 creates `step01/cross_source_artifacts/` with the consistency tables. Notebook 07 creates `step01/split_artifacts/` with the comparison tables and the saved split indices. Notebook 08 creates `step01/addition_artifacts/` and reads the split indices written by 07. Notebook 09 creates `step01/reweight_artifacts/` and reads the split indices and cluster ids written by 07. Notebook 10 creates `step01/proposer_artifacts/` and reads the frozen `r = 0` baselines written by 09. All six artifact directories are excluded from version control.
 
-Four papers in `step01/reference/` are tracked. The scaffold-split study motivates notebook 07, the duplicate-measurement method is reused in notebook 06, and the other two underpin the dataset 1 conversion log and the data-addition experiment in notebook 08. Written summaries are stored alongside the notebooks:
+Five papers in `step01/reference/` are tracked. The scaffold-split study motivates notebook 07, the duplicate-measurement method is reused in notebook 06, the consistency framework underpins the dataset 1 conversion log, and the last two underpin notebooks 08–10. Written summaries are stored alongside the notebooks:
 - [`Guo et al. (2024) Scaffold Splits Overestimate Virtual Screening Performance-论文总结与复用方法.docx`](step01/Guo%20et%20al.%20(2024)%20Scaffold%20Splits%20Overestimate%20Virtual%20Screening%20Performance-%E8%AE%BA%E6%96%87%E6%80%BB%E7%BB%93%E4%B8%8E%E5%A4%8D%E7%94%A8%E6%96%B9%E6%B3%95.docx) — nine sections: literature context, core claim, experimental design, results, author conclusions, six reusable methods, five parts that do not transfer, next steps, references. The section on fingerprint width matters for notebook 07: the paper uses 256-bit fingerprints while this project uses 2,048 bits, so the leakage diagnostic here reports a lower maximum Tanimoto for the same structural overlap. A lower p95 is therefore not evidence of a cleaner split.
 - The duplicate-measurement summary used by notebook 06 follows the same structure.
 - [`Parrondo-Pizarro et al. (2025)`](step01/reference/Enhancing%20molecular%20property%20prediction.pdf) — *J. Cheminform.* 17:163, the data consistency assessment framework. Its operational rule is used throughout the conversion log: datasets spanning distinct chemical space with consistent shared-compound annotations reflect different sampling and can be merged, whereas datasets covering similar chemical space with systematically offset shared-compound annotations reflect different measurement conditions and must be modelled separately.
 - [`Shen, Raji & Chen (2024)`](step01/reference/The%20Data%20Addition%20Dilemma.pdf) — *Proceedings of Machine Learning Research* 252:1–43 (MLHC). Formalises why adding a source can raise the train–test divergence even as the sample count grows, and recommends selecting sources by a domain-classifier divergence score rather than by size. It underwrites notebook 08: the primary readout must stay on the reference partition of the main table, because performance measured on the added source itself cannot detect the degradation the paper documents. Notebook 08 implements the label-free Score X variant, which the paper reports as within 0.001 of the joint Score XY — that equivalence is what makes the criterion usable on a 46-label source.
+- [`Ye et al. (2024) Data Mixing Laws`](step01/reference/Data%20Mixing%20Laws.pdf) — ICML 2024. Gives the empirical form `L_i(r) = c_i + k_i · exp(Σ_j t_ij · r_j)` that notebook 09 fits to validation MSE against supplementary share. A negative `t_ij` means the source helps the target; a positive one means it conflicts. The paper's caveats are carried into notebooks 09 and 10: the fitted ranking depends on model size and training length, so a share found here is not portable to another model.
 
 ## Reproduce Step 01
 
@@ -309,7 +371,8 @@ Four papers in `step01/reference/` are tracked. The scaffold-split study motivat
 7. In `06-Cross-Source Consistency Analysis.ipynb`, run all cells from top to bottom to reproduce the cross-source consistency analysis; it reads the frozen artifacts from step 5 and writes `cross_source_artifacts/`.
 8. In `07-Split-Strategy-Comparison.ipynb`, run all cells from top to bottom to reproduce the split comparison; it writes `split_artifacts/`. This notebook needs `umap-learn` and about 12 minutes on 8 cores. The scaffold and cluster groupings are recomputed rather than read from disk, so it has no dependency on steps 5 to 7 beyond the training table.
 9. In `08-Data-Addition-Experiment.ipynb`, run all cells from top to bottom to reproduce the data-addition experiment; it reads `split_artifacts/split_indices.npz` from step 8 and writes `addition_artifacts/`. It needs about 23 minutes on 8 cores, most of it in the threshold sweep in section 7.
-10. In `10-Proposer-Comparison.ipynb`, run all cells from top to bottom to reproduce the proposer comparison; it reads `split_artifacts/split_indices.npz`, `split_artifacts/umap_cluster_id.npy` and the frozen `r = 0` baselines, and writes `proposer_artifacts/` plus `figures/proposer-budget-curves.png`. It needs about 28 minutes on 8 cores for 12 proposals × 3 proposers × 5 forest seeds, with caching across repeated `(target, share, mode)` cells. No API key or optuna is required.
+10. In `09-Reweighting-Experiment.ipynb`, run all cells from top to bottom to reproduce the reweighting experiment; it reads `split_artifacts/split_indices.npz` and `split_artifacts/umap_cluster_id.npy` from step 9 and writes `reweight_artifacts/`. It needs about 38 minutes on 8 cores for 20 rounds × 5 forest seeds, most of it in the FFV share grid.
+11. In `10-Proposer-Comparison.ipynb`, run all cells from top to bottom to reproduce the proposer comparison; it reads `split_artifacts/split_indices.npz`, `split_artifacts/umap_cluster_id.npy` and the frozen `r = 0` baselines written by step 10, and writes `proposer_artifacts/` plus `figures/proposer-budget-curves.png`. It needs about 28 minutes on 8 cores for 12 proposals × 3 proposers × 5 forest seeds, with caching across repeated `(target, share, mode)` cells. No API key or optuna is required.
 
 The notebooks use the current `step01` working directory and do not depend on a machine-specific absolute path.
 
