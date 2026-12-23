@@ -57,7 +57,7 @@ Supporting results already completed inside Step 01: cross-source consistency (n
 | [`06-Cross-Source Consistency Analysis.ipynb`](step01/06-Cross-Source%20Consistency%20Analysis.ipynb) | Quantifies cross-source consistency between train and the supplement datasets using duplicate-measurement Δ analysis and frozen-model probes (inference only) |
 | [`07-Split-Strategy-Comparison.ipynb`](step01/07-Split-Strategy-Comparison.ipynb) | Compares random, scaffold, Butina-cluster and UMAP splits under an identical model and metric to quantify how much each partition changes validation R2 |
 | [`08-Data-Addition-Experiment.ipynb`](step01/08-Data-Addition-Experiment.ipynb) | Holds the notebook 07 scaffold partition fixed and adds supplementary rows one source at a time, to measure whether more data of the same property helps or hurts on the main-table validation fold |
-| [`10-Proposer-Comparison.ipynb`](step01/10-Proposer-Comparison.ipynb) | **Skeleton, not yet executed.** Compares an offline LLM proposer, fixed-seed random search and a minimal TPE search on the same 12-recipe budget, with validation RMSE on the frozen scaffold fold as objective |
+| [`10-Proposer-Comparison.ipynb`](step01/10-Proposer-Comparison.ipynb) | Compares an offline LLM proposer, fixed-seed random search and a minimal TPE search on the same 12-recipe budget, with validation RMSE on the frozen scaffold fold as objective |
 
 Notebooks 04 and 05 form a reproducible train-then-predict sequence. Notebook 04 trains one model per target on rows with observed labels and saves the fitted models, configuration, and validation metrics locally. Notebook 05 loads those frozen artifacts and produces both long- and wide-format predictions. Notebook 06 consumes the same frozen artifacts without retraining: it pairs train with dataset 1 on canonical SMILES to test label provenance, probes supplementary sources with the frozen models to measure cross-source consistency, and audits structural overlap between all sources. A written summary of the initial audit is available in [`docs/step01-data-audit.md`](docs/step01-data-audit.md). The revised audit findings and recommendations are available in [`2026.12.07-Audit Findings and Recommendations - Revised.pdf`](step01/2026.12.07-Audit%20Findings%20and%20Recommendations%20-%20Revised.pdf).
 
@@ -140,6 +140,39 @@ Four things are worth stating.
 One caveat governs the magnitudes. The single-cell seed spread on `Tg` is 0.006 to 0.016, which is the same size as the dataset 3 effect. The sign of that effect is stable across six configurations and is corroborated by two independent divergence measures, so it is reported as a directional result rather than a measured quantity. The dataset 4 gain is far outside seed noise and is not subject to this caveat.
 
 A control confirms the pipeline: the notebook's `train` rows reproduce notebook 07's scaffold column to four decimals when 07's single-seed configuration is used, so the small offsets between the two notebooks are a seed-policy difference (07 fits once at seed 42; 08 averages five seeds) and not a divergence in the feature or model path.
+
+## Proposer Comparison
+
+Notebook 10 asks a different question from notebooks 08 and 09: given a fixed budget of **12 data recipes**,
+does a rule carrying prior audit findings find better ones than generic search? The search space is the
+source / share / filter grid already measured (8,232 recipes), the model is the same random forest on the
+frozen scaffold fold, and the objective is the mean validation RMSE drop across `Tg`, `Tc` and `FFV`, in
+units of each target's own seed standard deviation. Three proposals each cost five forest seeds.
+
+| Proposer | Best objective | Mean objective | Best step | Best mean R2 |
+|---|---:|---:|---:|---:|
+| LLM (offline, audit-grounded) | 9.625 | 3.404 | 1 | 0.557 |
+| Random (fixed seed) | 9.625 | 2.010 | 6 | 0.557 |
+| TPE (minimal KDE ratio) | 6.589 | 1.136 | 6 | 0.410 |
+
+The LLM proposer is an offline literal list written from the audit findings and the earlier experiments,
+with no API call and no access to the objectives measured here. TPE is an in-notebook Parzen-estimator
+implementation, so the notebook needs neither an API key nor `optuna`.
+
+Three cautions govern the reading:
+
+1. **The best objective is tied.** LLM and Random both reach `FFV <- d4 at share 0.75` with `Tg` and `Tc`
+   off, at 9.625 spreads. That point was already known before this notebook ran, so a tie at the top is not
+   a finding about the proposers. The LLM's advantage is reaching it on step 1 instead of step 6 and having
+   the higher mean objective — evidence for using prior audit results, not for LLMs in general.
+2. **TPE collapsed to the all-off recipe in 8 of 12 rounds.** With nine encoded dimensions, most constant
+   at any step, and too few observations, the good/bad KDE ratio favours the safest point (`objective = 0`).
+   This is a property of this minimal implementation and a 12-round budget, not a general verdict on TPE.
+3. **One split, one model family, one budget.** The cluster-level d3 probe reproduces the earlier
+   far-cluster result (+1.525 spreads against −0.957 for near clusters), but repeating on a second scaffold
+   partition is required before claiming that an audit-grounded prior beats generic search.
+
+![Objective by proposal step](figures/proposer-budget-curves.png)
 
 ## Dataset
 
@@ -276,7 +309,7 @@ Four papers in `step01/reference/` are tracked. The scaffold-split study motivat
 7. In `06-Cross-Source Consistency Analysis.ipynb`, run all cells from top to bottom to reproduce the cross-source consistency analysis; it reads the frozen artifacts from step 5 and writes `cross_source_artifacts/`.
 8. In `07-Split-Strategy-Comparison.ipynb`, run all cells from top to bottom to reproduce the split comparison; it writes `split_artifacts/`. This notebook needs `umap-learn` and about 12 minutes on 8 cores. The scaffold and cluster groupings are recomputed rather than read from disk, so it has no dependency on steps 5 to 7 beyond the training table.
 9. In `08-Data-Addition-Experiment.ipynb`, run all cells from top to bottom to reproduce the data-addition experiment; it reads `split_artifacts/split_indices.npz` from step 8 and writes `addition_artifacts/`. It needs about 23 minutes on 8 cores, most of it in the threshold sweep in section 7.
-10. `10-Proposer-Comparison.ipynb` is a skeleton and has **not** been run. Its search space and evaluation path were checked with a 3-proposal × 2-seed smoke test. A full run needs 12 proposals × 3 proposers × 5 forest seeds, writes `proposer_artifacts/`, and takes roughly 15–25 minutes. Expectations and boundaries are written before the run; section 9 is a placeholder for the measured result.
+10. In `10-Proposer-Comparison.ipynb`, run all cells from top to bottom to reproduce the proposer comparison; it reads `split_artifacts/split_indices.npz`, `split_artifacts/umap_cluster_id.npy` and the frozen `r = 0` baselines, and writes `proposer_artifacts/` plus `figures/proposer-budget-curves.png`. It needs about 28 minutes on 8 cores for 12 proposals × 3 proposers × 5 forest seeds, with caching across repeated `(target, share, mode)` cells. No API key or optuna is required.
 
 The notebooks use the current `step01` working directory and do not depend on a machine-specific absolute path.
 
