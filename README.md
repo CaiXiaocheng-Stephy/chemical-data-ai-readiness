@@ -4,7 +4,9 @@ An applied data-science project investigating how chemical data quality, traceab
 
 > **Project status:** Work is concentrated in Step 01 of the four-step plan: dataset understanding, a supplementary-data audit, a fixed classical baseline with internal validation, and three controlled data experiments. The neural baseline and the short memo are outstanding. No model comparison, competition score, or external-generalization claim is made.
 
-> **Latest update (23 December 2026):** Step 01 now includes the supervisor's first requested feedback-loop method (notebook 11, DoReMi / Boosting adaptive reweighting), alongside the reweighting experiment (notebook 09) and the executed proposer comparison (notebook 10), all on the frozen scaffold partition. Notebook 11 updates four source weights and 14 cluster weights from measured validation errors over 20 rounds. The block weights track hard clusters (`r = 0.867`), but the source weights move against the earlier findings — `d3` rises to 1.501 and `d4` falls to 0.401 — and no source-fed target improves beyond the two-spread bar; the only large significant deltas are on the two control targets with no supplementary source (`Density` +0.106 R2, `Rg` −0.068 R2). Notebook 09 sweeps the share of each supplementary source and fits the exponential loss law: dataset 4 still improves `FFV` at share 0.75 (**+0.231 R2**, no floor reached), dataset 1 has a narrow low-share benefit for `Tc` that reverses at higher shares, and dataset 3 is negative as a whole but its 18 far-cluster rows beat the baseline by 4.58 seed spreads, falsifying the consistency gate for this split. Notebook 10 compares an offline LLM proposer, random search and a minimal TPE at the same 12-recipe budget; the best objective is tied, and the LLM's advantage is reaching it on step 1 and having the higher mean.
+> **Notebook 12 revision executed (24 December 2026).** With 20 weight updates learned on a held-out inner signal fold, none of the four adaptive rules reaches +2σ on FFV / Tg / Tc; only the fixed notebook 09 recipe (d4 share 0.75) reaches +2.23σ on FFV (R² 0.5573). [Protocol, acceptance table and earlier results](#reweighting-rule-comparison-signal--evaluation-split).
+>
+> **Update (23 December 2026):** Step 01 now includes the supervisor's first requested feedback-loop method (notebook 11, DoReMi / Boosting adaptive reweighting), alongside the reweighting experiment (notebook 09) and the executed proposer comparison (notebook 10), all on the frozen scaffold partition. Notebook 11 updates four source weights and 14 cluster weights from measured validation errors over 20 rounds. The block weights track hard clusters (`r = 0.867`), but the source weights move against the earlier findings — `d3` rises to 1.501 and `d4` falls to 0.401 — and no source-fed target improves beyond the two-spread bar; the only large significant deltas are on the two control targets with no supplementary source (`Density` +0.106 R2, `Rg` −0.068 R2). Notebook 09 sweeps the share of each supplementary source and fits the exponential loss law: dataset 4 still improves `FFV` at share 0.75 (**+0.231 R2**, no floor reached), dataset 1 has a narrow low-share benefit for `Tc` that reverses at higher shares, and dataset 3 is negative as a whole but its 18 far-cluster rows beat the baseline by 4.58 seed spreads, falsifying the consistency gate for this split. Notebook 10 compares an offline LLM proposer, random search and a minimal TPE at the same 12-recipe budget; the best objective is tied, and the LLM's advantage is reaching it on step 1 and having the higher mean.
 >
 > **Update (17 December 2026):** Step 01 now includes a data-addition experiment (notebook 08) that puts the supplementary sources to a controlled test on the frozen scaffold partition. Of the three sources capable of feeding a target, one is adopted (dataset 4 → `FFV`, **+0.187 R2**), and two are rejected (dataset 3 → `Tg`, **−0.019**; dataset 1 → `Tc`, **−0.002**). The rejection is predicted before any model is fitted by a label-free domain-classifier divergence, so the selection rule transfers to the next source.
 >
@@ -62,7 +64,7 @@ Supporting results already completed inside Step 01: cross-source consistency (n
 | [`09-Reweighting-Experiment.ipynb`](step01/09-Reweighting-Experiment.ipynb) | Holds the notebook 07 scaffold partition fixed and sweeps the share of each supplementary source, fits the exponential loss law, and tests the consistency gate set by notebook 06 |
 | [`10-Proposer-Comparison.ipynb`](step01/10-Proposer-Comparison.ipynb) | Compares an offline LLM proposer, fixed-seed random search and a minimal TPE search on the same 12-recipe budget, with validation RMSE on the frozen scaffold fold as objective |
 | [`11-DoReMi-Reweighting.ipynb`](step01/11-DoReMi-Reweighting.ipynb) | Implements the error-driven feedback loop: four source weights (`train`, `d1`, `d3`, `d4`) and 14 cluster weights are updated from measured validation errors over 20 rounds, with 5-seed formal evaluation at rounds 0 and 20 |
-| [`12-Reweighting-Rule-Comparison.ipynb`](step01/12-Reweighting-Rule-Comparison.ipynb) | Compares four source-weight update rules under a scaffold-grouped inner signal holdout (signals) and the frozen outer validation fold (formal 5-seed reporting only), uniform `eta = 0.5`, block weights fixed at 1, plus the notebook 09 fixed recipe as baseline |
+| [`12-Reweighting-Rule-Comparison.ipynb`](step01/12-Reweighting-Rule-Comparison.ipynb) | Compares four source-weight update rules over 20 updates, with the union of all five outer validation sets excluded from proxy fitting and a scaffold-grouped inner signal holdout (signals), the frozen outer validation fold for formal 5-seed reporting only, uniform `eta = 0.5`, block weights fixed at 1, plus the notebook 09 fixed recipe as baseline |
 
 Notebooks 04 and 05 form a reproducible train-then-predict sequence. Notebook 04 trains one model per target on rows with observed labels and saves the fitted models, configuration, and validation metrics locally. Notebook 05 loads those frozen artifacts and produces both long- and wide-format predictions. Notebook 06 consumes the same frozen artifacts without retraining: it pairs train with dataset 1 on canonical SMILES to test label provenance, probes supplementary sources with the frozen models to measure cross-source consistency, and audits structural overlap between all sources. A written summary of the initial audit is available in [`docs/step01-data-audit.md`](docs/step01-data-audit.md). The revised audit findings and recommendations are available in [`2026.12.07-Audit Findings and Recommendations - Revised.pdf`](step01/2026.12.07-Audit%20Findings%20and%20Recommendations%20-%20Revised.pdf).
 
@@ -274,13 +276,42 @@ split, one model family, one `eta` pair and one proxy seed; no reference-model s
 
 ## Reweighting Rule Comparison (signal / evaluation split)
 
-Notebook 12 addresses the supervisor's acceptance criterion for notebook 11: one table of round-20
-`delta R2` and seed-standard-deviation multiples for FFV / Tg / Tc across update rules, plus the
-notebook 09 fixed recipe. Design: block weights fixed at 1; uniform `eta = 0.5` for all four rules;
-supplementary rows hitting the inner signal holdout by canonical SMILES or Murcko scaffold rejected;
-signals computed only on a scaffold-grouped inner holdout (25% of each target's training rows),
-with the frozen outer scaffold validation fold used solely for round-0 / round-20 formal 5-seed
-reporting.
+Notebook 12 fixes all block weights at 1 and compares four source rules with eta = 0.5. To learn
+shared weights, it excludes the union of all five outer validation sets by canonical SMILES and
+Murcko scaffold from both proxy fitting and signal calculation. It reserves approximately 25% of
+eligible scaffold groups for signals; row fractions vary by target. The trajectory includes the
+initial state and 20 updates. Once weights are frozen, each target uses its full original training
+fold and the notebook 09 outer guard for the five-seed evaluation. The FFV fixed recipe assigns
+75% of total sample weight to d4 on the same rows as the four rules.
+
+Acceptance table (`step01/reweight_rule_artifacts/updates20/rule_acceptance.csv`): each cell gives
+ΔR² and ΔR² divided by the round-0 population standard deviation across five forest seeds. The 2σ
+threshold is descriptive. The fixed recipe applies only to FFV.
+
+| Rule | Tg | FFV | Tc | FFV R² | w_d1 | w_d3 | w_d4 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `e_ratio` | −0.0014 (−0.15σ) | +0.0134 (+0.67σ) | −0.0080 (−0.83σ) | 0.5263 | 1.445 | 0.693 | 0.925 |
+| `excess_loss` | −0.0056 (−0.60σ) | −0.0155 (−0.78σ) | −0.0039 (−0.40σ) | 0.4975 | 1.313 | 0.895 | 0.896 |
+| `marginal_gain` | +0.0088 (+0.94σ) | +0.0035 (+0.17σ) | −0.0017 (−0.18σ) | 0.5164 | 0.704 | 1.393 | 0.938 |
+| `gradient_align` | +0.0035 (+0.37σ) | −0.0023 (−0.12σ) | −0.0047 (−0.49σ) | 0.5106 | 0.568 | 1.965 | 0.681 |
+| `09_fixed_r0.75` | — | **+0.0444 (+2.23σ)** | — | **0.5573** | — | — | — |
+
+No adaptive rule reaches +2σ on any of FFV / Tg / Tc, and none keeps d4 while suppressing d3.
+`marginal_gain` suppresses d1 (0.704) rather than d3 (1.393); `gradient_align` raises d3 to 1.965
+while lowering d4 to 0.681. The fixed 09 recipe remains the only >2σ FFV configuration.
+
+![Source weight trajectories under four rules, 20 updates](figures/reweight-rule-weights-updates20.png)
+
+### Earlier protocols (superseded)
+
+The original same-fold marginal_gain result was directionally positive but below the threshold
+(FFV R² 0.5513, +1.93σ, versus 0.5573 for the original 09 recipe). Both d1 and d3 fell to 0.211
+while d4 rose to 3.368, so the result did not establish selective suppression of d3.
+The old notebook 12 d4 weights were 0.955 for excess_loss and 0.342 for e_ratio.
+Notebook 11 originally reported 0.401 for e_ratio.
+
+The following earlier split run recorded states 0–19 (19 updates). Its CSV files remain in
+`step01/reweight_rule_artifacts/` directly. These values predate the new protocol.
 
 | Rule | Tg | FFV | Tc | w_d1 | w_d3 | w_d4 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -290,13 +321,10 @@ reporting.
 | `gradient_align` | +0.0085 (+0.91σ) | −0.0003 (−0.02σ) | +0.0100 (+1.14σ) | 0.482 | 1.966 | 0.869 |
 | `09_fixed_r0.75` | — | +0.0299 (+2.33σ), R²=0.5358 | — | — | — | — |
 
-No rule keeps d4 and suppresses d3 once signal and evaluation are separated; the only >2σ rule cell
-is negative (`marginal_gain` FFV −2.31σ). The earlier same-fold result (`marginal_gain` FFV +1.93σ,
-`w_d4=3.368`, `w_d1=w_d3=0.211`) was an artefact of optimising the reported validation fold. The 09
-recipe re-evaluated on the same code path with the inner guard gives FFV R² = 0.5358 (845 d4 rows),
-versus 0.5573 in notebook 09 (859 d4 rows); the 14-row difference shifts R² by −0.0215 at r = 0.75.
-
-![Source weight trajectories under four rules](figures/reweight-rule-weights.png)
+In that earlier split run, marginal_gain raised d4 and lowered d3, but FFV fell by 2.31σ.
+No adaptive rule reached +2σ. The fixed recipe used 845 d4 rows and reached 0.5358,
+compared with 859 rows and 0.5573 in notebook 09. Several settings changed between runs,
+so these comparisons cannot isolate the effect of a single change.
 
 ## Dataset
 
@@ -451,7 +479,7 @@ Nine papers in `step01/reference/` are tracked. The scaffold-split study motivat
 10. In `09-Reweighting-Experiment.ipynb`, run all cells from top to bottom to reproduce the reweighting experiment; it reads `split_artifacts/split_indices.npz` and `split_artifacts/umap_cluster_id.npy` from step 9 and writes `reweight_artifacts/`. It needs about 38 minutes on 8 cores for 20 rounds × 5 forest seeds, most of it in the FFV share grid.
 11. In `10-Proposer-Comparison.ipynb`, run all cells from top to bottom to reproduce the proposer comparison; it reads `split_artifacts/split_indices.npz`, `split_artifacts/umap_cluster_id.npy` and the frozen `r = 0` baselines written by step 10, and writes `proposer_artifacts/` plus `figures/proposer-budget-curves.png`. It needs about 28 minutes on 8 cores for 12 proposals × 3 proposers × 5 forest seeds, with caching across repeated `(target, share, mode)` cells. No API key or optuna is required.
 12. In `11-DoReMi-Reweighting.ipynb`, run all cells from top to bottom to reproduce the adaptive reweighting loop; it reads `split_artifacts/split_indices.npz` and `split_artifacts/umap_cluster_id.npy` from step 8 and writes `dorami_artifacts/` plus `figures/dorami-weights.png`. It needs about 31 minutes on 8 cores for 20 rounds of proxy fits plus 5-seed formal evaluations at rounds 0 and 20.
-13. In `12-Reweighting-Rule-Comparison.ipynb`, run all cells from top to bottom to reproduce the four-rule comparison; it reads `split_artifacts/split_indices.npz` and `split_artifacts/umap_cluster_id.npy` from step 8 and writes `reweight_rule_artifacts/` plus `figures/reweight-rule-weights.png`. It needs about 2 h 50 min on 8 cores for 20 rounds × 4 rules with inner-signals-only fits and 5-seed formal evaluations at rounds 0 and 20.
+13. In `12-Reweighting-Rule-Comparison.ipynb`, run all cells from top to bottom to reproduce the four-rule comparison over 20 weight updates; it uses the frozen notebook 07 split, cluster IDs and baseline fingerprint configuration, excluding the union of all five outer validation sets from proxy fitting and signal calculation. It writes `step01/reweight_rule_artifacts/updates20/` and `figures/reweight-rule-weights-updates20.png`. It needs about 70 minutes on 8 cores.
 
 The notebooks use the current `step01` working directory and do not depend on a machine-specific absolute path.
 
