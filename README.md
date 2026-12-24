@@ -62,6 +62,7 @@ Supporting results already completed inside Step 01: cross-source consistency (n
 | [`09-Reweighting-Experiment.ipynb`](step01/09-Reweighting-Experiment.ipynb) | Holds the notebook 07 scaffold partition fixed and sweeps the share of each supplementary source, fits the exponential loss law, and tests the consistency gate set by notebook 06 |
 | [`10-Proposer-Comparison.ipynb`](step01/10-Proposer-Comparison.ipynb) | Compares an offline LLM proposer, fixed-seed random search and a minimal TPE search on the same 12-recipe budget, with validation RMSE on the frozen scaffold fold as objective |
 | [`11-DoReMi-Reweighting.ipynb`](step01/11-DoReMi-Reweighting.ipynb) | Implements the error-driven feedback loop: four source weights (`train`, `d1`, `d3`, `d4`) and 14 cluster weights are updated from measured validation errors over 20 rounds, with 5-seed formal evaluation at rounds 0 and 20 |
+| [`12-Reweighting-Rule-Comparison.ipynb`](step01/12-Reweighting-Rule-Comparison.ipynb) | Compares four source-weight update rules under a scaffold-grouped inner signal holdout (signals) and the frozen outer validation fold (formal 5-seed reporting only), uniform `eta = 0.5`, block weights fixed at 1, plus the notebook 09 fixed recipe as baseline |
 
 Notebooks 04 and 05 form a reproducible train-then-predict sequence. Notebook 04 trains one model per target on rows with observed labels and saves the fitted models, configuration, and validation metrics locally. Notebook 05 loads those frozen artifacts and produces both long- and wide-format predictions. Notebook 06 consumes the same frozen artifacts without retraining: it pairs train with dataset 1 on canonical SMILES to test label provenance, probes supplementary sources with the frozen models to measure cross-source consistency, and audits structural overlap between all sources. A written summary of the initial audit is available in [`docs/step01-data-audit.md`](docs/step01-data-audit.md). The revised audit findings and recommendations are available in [`2026.12.07-Audit Findings and Recommendations - Revised.pdf`](step01/2026.12.07-Audit%20Findings%20and%20Recommendations%20-%20Revised.pdf).
 
@@ -271,6 +272,32 @@ split, one model family, one `eta` pair and one proxy seed; no reference-model s
 
 ![Final source and block weights](figures/dorami-weights.png)
 
+## Reweighting Rule Comparison (signal / evaluation split)
+
+Notebook 12 addresses the supervisor's acceptance criterion for notebook 11: one table of round-20
+`delta R2` and seed-standard-deviation multiples for FFV / Tg / Tc across update rules, plus the
+notebook 09 fixed recipe. Design: block weights fixed at 1; uniform `eta = 0.5` for all four rules;
+supplementary rows hitting the inner signal holdout by canonical SMILES or Murcko scaffold rejected;
+signals computed only on a scaffold-grouped inner holdout (25% of each target's training rows),
+with the frozen outer scaffold validation fold used solely for round-0 / round-20 formal 5-seed
+reporting.
+
+| Rule | Tg | FFV | Tc | w_d1 | w_d3 | w_d4 |
+|---|---:|---:|---:|---:|---:|---:|
+| `e_ratio` | +0.0020 (+0.21σ) | −0.0066 (−0.51σ) | +0.0029 (+0.33σ) | 0.731 | 1.363 | 1.068 |
+| `excess_loss` | +0.0026 (+0.27σ) | −0.0210 (−1.64σ) | −0.0026 (−0.29σ) | 0.888 | 1.212 | 0.981 |
+| `marginal_gain` | +0.0097 (+1.04σ) | −0.0296 (−2.31σ) | −0.0018 (−0.21σ) | 1.182 | 0.588 | 1.101 |
+| `gradient_align` | +0.0085 (+0.91σ) | −0.0003 (−0.02σ) | +0.0100 (+1.14σ) | 0.482 | 1.966 | 0.869 |
+| `09_fixed_r0.75` | — | +0.0299 (+2.33σ), R²=0.5358 | — | — | — | — |
+
+No rule keeps d4 and suppresses d3 once signal and evaluation are separated; the only >2σ rule cell
+is negative (`marginal_gain` FFV −2.31σ). The earlier same-fold result (`marginal_gain` FFV +1.93σ,
+`w_d4=3.368`, `w_d1=w_d3=0.211`) was an artefact of optimising the reported validation fold. The 09
+recipe re-evaluated on the same code path with the inner guard gives FFV R² = 0.5358 (845 d4 rows),
+versus 0.5573 in notebook 09 (859 d4 rows); the 14-row difference shifts R² by −0.0215 at r = 0.75.
+
+![Source weight trajectories under four rules](figures/reweight-rule-weights.png)
+
 ## Dataset
 
 Step 01 uses the public training files from the completed Kaggle competition [NeurIPS Open Polymer Prediction 2025](https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025).
@@ -353,6 +380,7 @@ These observations are descriptive. They do not establish causality or model per
 │   ├── 09-Reweighting-Experiment.ipynb
 │   ├── 10-Proposer-Comparison.ipynb
 │   ├── 11-DoReMi-Reweighting.ipynb
+│   ├── 12-Reweighting-Rule-Comparison.ipynb
 │   ├── reference/
 │   │   ├── A Decision-Theoretic Generalization of On-Line Learning and an Application to Boosting.pdf
 │   │   ├── Combining IC50 or Ki Values from Different Sources Is a Source of Significant Noise.pdf
@@ -423,6 +451,7 @@ Nine papers in `step01/reference/` are tracked. The scaffold-split study motivat
 10. In `09-Reweighting-Experiment.ipynb`, run all cells from top to bottom to reproduce the reweighting experiment; it reads `split_artifacts/split_indices.npz` and `split_artifacts/umap_cluster_id.npy` from step 9 and writes `reweight_artifacts/`. It needs about 38 minutes on 8 cores for 20 rounds × 5 forest seeds, most of it in the FFV share grid.
 11. In `10-Proposer-Comparison.ipynb`, run all cells from top to bottom to reproduce the proposer comparison; it reads `split_artifacts/split_indices.npz`, `split_artifacts/umap_cluster_id.npy` and the frozen `r = 0` baselines written by step 10, and writes `proposer_artifacts/` plus `figures/proposer-budget-curves.png`. It needs about 28 minutes on 8 cores for 12 proposals × 3 proposers × 5 forest seeds, with caching across repeated `(target, share, mode)` cells. No API key or optuna is required.
 12. In `11-DoReMi-Reweighting.ipynb`, run all cells from top to bottom to reproduce the adaptive reweighting loop; it reads `split_artifacts/split_indices.npz` and `split_artifacts/umap_cluster_id.npy` from step 8 and writes `dorami_artifacts/` plus `figures/dorami-weights.png`. It needs about 31 minutes on 8 cores for 20 rounds of proxy fits plus 5-seed formal evaluations at rounds 0 and 20.
+13. In `12-Reweighting-Rule-Comparison.ipynb`, run all cells from top to bottom to reproduce the four-rule comparison; it reads `split_artifacts/split_indices.npz` and `split_artifacts/umap_cluster_id.npy` from step 8 and writes `reweight_rule_artifacts/` plus `figures/reweight-rule-weights.png`. It needs about 2 h 50 min on 8 cores for 20 rounds × 4 rules with inner-signals-only fits and 5-seed formal evaluations at rounds 0 and 20.
 
 The notebooks use the current `step01` working directory and do not depend on a machine-specific absolute path.
 
