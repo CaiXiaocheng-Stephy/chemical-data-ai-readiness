@@ -22,5 +22,19 @@
     "Random",
     "TPE"
   ],
-  "non_claim": "a proposer's ranking holds only for this split, this space and this budget"
+  "non_claim": "a proposer's ranking holds only for this split, this space and this budget",
+  "second_split": {
+    "rule": "same 14 scaffold blocks as 07; per target, branch-and-bound subset closest to 20% labelled rows under 35% cap and 50-row minimum, with all fold-1 validation blocks excluded",
+    "overlap_with_fold1_val": 0,
+    "diagnostics_file": "second_scaffold_diagnostics.csv",
+    "baseline": "5-seed r=0 RMSE refitted on fold 2, no reuse of notebook 09",
+    "prior_unchanged": true,
+    "checks": {
+      "1_prior_arm_finds_d4_top_share": false,
+      "2_three_prior_arms_tie_best": false,
+      "3_Random_prior_mean_ge_LLM": false,
+      "4_all_prior_arms_beat_TPE": true
+    },
+    "all_checks_pass": false
+  }
 }

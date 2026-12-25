@@ -1,0 +1,6 @@
+target,fold1_val_blocks,fold1_val_labelled,fold2_val_blocks,fold2_val_labelled,val_row_overlap,fold2_p95_tanimoto
+Tg,3,102,3,82,0,0.741
+FFV,3,1405,2,1125,0,0.72
+Tc,7,147,1,157,0,0.703
+Density,3,123,4,98,0,0.689
+Rg,3,123,4,98,0,0.733

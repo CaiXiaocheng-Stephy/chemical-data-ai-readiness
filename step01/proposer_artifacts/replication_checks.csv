@@ -1,0 +1,5 @@
+,fold1,fold2
+1_prior_arm_finds_d4_top_share,True,False
+2_three_prior_arms_tie_best,True,False
+3_Random_prior_mean_ge_LLM,True,False
+4_all_prior_arms_beat_TPE,True,True

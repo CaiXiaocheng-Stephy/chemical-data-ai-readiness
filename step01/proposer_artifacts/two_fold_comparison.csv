@@ -1,0 +1,3 @@
+fold,LLM_best,Random+prior_best,TPE+prior_best,Random_best,TPE_best,LLM_mean,Random+prior_mean
+fold1 (frozen 07),9.625,9.625,9.625,9.625,6.589,3.404,3.651
+fold2 (non-overlapping),0.679,0.028,0.456,0.518,0.0,-0.856,-1.149
