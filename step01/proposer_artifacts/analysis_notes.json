@@ -1,0 +1,26 @@
+{
+  "notebook": "10-Proposer-Comparison",
+  "budget_per_proposer": 12,
+  "seeds_model": [
+    42,
+    7,
+    2024,
+    13,
+    99
+  ],
+  "seed_search": 20261220,
+  "split_source": "split_artifacts/split_indices.npz (scaffold_*, frozen from 07)",
+  "objective": "mean validation RMSE drop across Tg/Tc/FFV, in units of each target's seed std",
+  "llm_proposer": "offline literal list derived from audit 03/06/08/09; no API call",
+  "tpe": "in-notebook KDE ratio, no optuna/hyperopt dependency",
+  "summary_definition": "best_recipe_mean_R2 is the mean R2 of the best-objective recipe over active targets, 5 forest seeds",
+  "prior_definition": "shared prior = the 12 audit-derived recipes from LLM_PROPOSALS (03/06/08/09); Random+prior draws uniformly from this set, TPE+prior restricts its KDE candidates to this set",
+  "arms": [
+    "LLM",
+    "Random+prior",
+    "TPE+prior",
+    "Random",
+    "TPE"
+  ],
+  "non_claim": "a proposer's ranking holds only for this split, this space and this budget"
+}

@@ -6,7 +6,7 @@ An applied data-science project investigating how chemical data quality, traceab
 
 > **Notebook 12 revision executed (24 December 2026).** With 20 weight updates learned on a held-out inner signal fold, none of the four adaptive rules reaches +2σ on FFV / Tg / Tc; only the fixed notebook 09 recipe (d4 share 0.75) reaches +2.23σ on FFV (R² 0.5573). [Protocol, acceptance table and earlier results](#reweighting-rule-comparison-signal--evaluation-split).
 >
-> **Update (23 December 2026):** Step 01 now includes the supervisor's first requested feedback-loop method (notebook 11, DoReMi / Boosting adaptive reweighting), alongside the reweighting experiment (notebook 09) and the executed proposer comparison (notebook 10), all on the frozen scaffold partition. Notebook 11 updates four source weights and 14 cluster weights from measured validation errors over 20 rounds. The block weights track hard clusters (`r = 0.867`), but the source weights move against the earlier findings — `d3` rises to 1.501 and `d4` falls to 0.401 — and no source-fed target improves beyond the two-spread bar; the only large significant deltas are on the two control targets with no supplementary source (`Density` +0.106 R2, `Rg` −0.068 R2). Notebook 09 sweeps the share of each supplementary source and fits the exponential loss law: dataset 4 still improves `FFV` at share 0.75 (**+0.231 R2**, no floor reached), dataset 1 has a narrow low-share benefit for `Tc` that reverses at higher shares, and dataset 3 is negative as a whole but its 18 far-cluster rows beat the baseline by 4.58 seed spreads, falsifying the consistency gate for this split. Notebook 10 compares an offline LLM proposer, random search and a minimal TPE at the same 12-recipe budget; the best objective is tied, and the LLM's advantage is reaching it on step 1 and having the higher mean.
+> **Update (23 December 2026):** Step 01 now includes the supervisor's first requested feedback-loop method (notebook 11, DoReMi / Boosting adaptive reweighting), alongside the reweighting experiment (notebook 09) and the executed proposer comparison (notebook 10), all on the frozen scaffold partition. Notebook 11 updates four source weights and 14 cluster weights from measured validation errors over 20 rounds. The block weights track hard clusters (`r = 0.867`), but the source weights move against the earlier findings — `d3` rises to 1.501 and `d4` falls to 0.401 — and no source-fed target improves beyond the two-spread bar; the only large significant deltas are on the two control targets with no supplementary source (`Density` +0.106 R2, `Rg` −0.068 R2). Notebook 09 sweeps the share of each supplementary source and fits the exponential loss law: dataset 4 still improves `FFV` at share 0.75 (**+0.231 R2**, no floor reached), dataset 1 has a narrow low-share benefit for `Tc` that reverses at higher shares, and dataset 3 is negative as a whole but its 18 far-cluster rows beat the baseline by 4.58 seed spreads, falsifying the consistency gate for this split. Notebook 10 compares an offline LLM proposer against random search and a minimal TPE at the same 12-recipe budget, with a fair prior-sharing control (`Random+prior`, `TPE+prior`) drawing from the same 12 audit-derived recipes; all three shared-prior arms tie at the best objective, so no LLM-specific advantage is established (second-split replication pending).
 >
 > **Update (17 December 2026):** Step 01 now includes a data-addition experiment (notebook 08) that puts the supplementary sources to a controlled test on the frozen scaffold partition. Of the three sources capable of feeding a target, one is adopted (dataset 4 → `FFV`, **+0.187 R2**), and two are rejected (dataset 3 → `Tg`, **−0.019**; dataset 1 → `Tc`, **−0.002**). The rejection is predicted before any model is fitted by a label-free domain-classifier divergence, so the selection rule transfers to the next source.
 >
@@ -62,7 +62,7 @@ Supporting results already completed inside Step 01: cross-source consistency (n
 | [`07-Split-Strategy-Comparison.ipynb`](step01/07-Split-Strategy-Comparison.ipynb) | Compares random, scaffold, Butina-cluster and UMAP splits under an identical model and metric to quantify how much each partition changes validation R2 |
 | [`08-Data-Addition-Experiment.ipynb`](step01/08-Data-Addition-Experiment.ipynb) | Holds the notebook 07 scaffold partition fixed and adds supplementary rows one source at a time, to measure whether more data of the same property helps or hurts on the main-table validation fold |
 | [`09-Reweighting-Experiment.ipynb`](step01/09-Reweighting-Experiment.ipynb) | Holds the notebook 07 scaffold partition fixed and sweeps the share of each supplementary source, fits the exponential loss law, and tests the consistency gate set by notebook 06 |
-| [`10-Proposer-Comparison.ipynb`](step01/10-Proposer-Comparison.ipynb) | Compares an offline LLM proposer, fixed-seed random search and a minimal TPE search on the same 12-recipe budget, with validation RMSE on the frozen scaffold fold as objective |
+| [`10-Proposer-Comparison.ipynb`](step01/10-Proposer-Comparison.ipynb) | Compares an offline LLM proposer, fixed-seed random search and a minimal TPE search on the same 12-recipe budget, plus two fair prior-sharing arms (`Random+prior`, `TPE+prior`) that receive the same 12 audit-derived recipes; validation RMSE on the frozen scaffold fold as objective |
 | [`11-DoReMi-Reweighting.ipynb`](step01/11-DoReMi-Reweighting.ipynb) | Implements the error-driven feedback loop: four source weights (`train`, `d1`, `d3`, `d4`) and 14 cluster weights are updated from measured validation errors over 20 rounds, with 5-seed formal evaluation at rounds 0 and 20 |
 | [`12-Reweighting-Rule-Comparison.ipynb`](step01/12-Reweighting-Rule-Comparison.ipynb) | Compares four source-weight update rules over 20 updates, with the union of all five outer validation sets excluded from proxy fitting and a scaffold-grouped inner signal holdout (signals), the frozen outer validation fold for formal 5-seed reporting only, uniform `eta = 0.5`, block weights fixed at 1, plus the notebook 09 fixed recipe as baseline |
 
@@ -207,30 +207,36 @@ Notebook 10 asks a different question from notebooks 08 and 09: given a fixed bu
 does a rule carrying prior audit findings find better ones than generic search? The search space is the
 source / share / filter grid already measured (8,232 recipes), the model is the same random forest on the
 frozen scaffold fold, and the objective is the mean validation RMSE drop across `Tg`, `Tc` and `FFV`, in
-units of each target's own seed standard deviation. Three proposals each cost five forest seeds.
+units of each target's own seed standard deviation. Every recipe costs five forest seeds.
 
-| Proposer | Best objective | Mean objective | Best step | Best mean R2 |
-|---|---:|---:|---:|---:|
-| LLM (offline, audit-grounded) | 9.625 | 3.404 | 1 | 0.557 |
-| Random (fixed seed) | 9.625 | 2.010 | 6 | 0.557 |
-| TPE (minimal KDE ratio) | 6.589 | 1.136 | 6 | 0.410 |
+The fair prior-sharing control gives `Random+prior` and `TPE+prior` the **exact same 12 audit-derived
+recipes** as `LLM`, stripped of reasons and order. `Random+prior` draws uniformly from that set; `TPE+prior`
+runs the same good/bad KDE ratio with its candidates restricted to that set. `Random` and `TPE` keep the
+full 8,232-recipe space with no prior. TPE is an in-notebook Parzen-estimator implementation, so the
+notebook needs neither an API key nor `optuna`.
 
-The LLM proposer is an offline literal list written from the audit findings and the earlier experiments,
-with no API call and no access to the objectives measured here. TPE is an in-notebook Parzen-estimator
-implementation, so the notebook needs neither an API key nor `optuna`.
+| Proposer | Prior | Best objective | Mean objective | Best step | Best-recipe mean R2 |
+|---|---|---:|---:|---:|---:|
+| LLM (offline) | shared | 9.625 | 3.404 | 1 | 0.557 |
+| Random+prior | shared | 9.625 | 3.651 | 3 | 0.557 |
+| TPE+prior | shared | 9.625 | 0.855 | 3 | 0.557 |
+| Random | none | 9.625 | 2.010 | 6 | 0.557 |
+| TPE | none | 6.589 | 1.136 | 6 | 0.411 |
 
 Three cautions govern the reading:
 
-1. **The best objective is tied.** LLM and Random both reach `FFV <- d4 at share 0.75` with `Tg` and `Tc`
-   off, at 9.625 spreads. That point was already known before this notebook ran, so a tie at the top is not
-   a finding about the proposers. The LLM's advantage is reaching it on step 1 instead of step 6 and having
-   the higher mean objective — evidence for using prior audit results, not for LLMs in general.
-2. **TPE collapsed to the all-off recipe in 8 of 12 rounds.** With nine encoded dimensions, most constant
-   at any step, and too few observations, the good/bad KDE ratio favours the safest point (`objective = 0`).
-   This is a property of this minimal implementation and a 12-round budget, not a general verdict on TPE.
+1. **No LLM-specific advantage on this split.** All three `prior=shared` arms tie at the best objective
+   (9.625, `FFV <- d4 @0.75`) and best-recipe mean R2 (0.557); `Random+prior` even has the highest mean
+   objective (3.651 vs LLM 3.404). The LLM's step-1 hit and higher mean than the no-prior arms are
+   attributable to *having the audit prior*, not to LLM ordering. Sharing the prior also lifts `TPE+prior`
+   from 6.589 to 9.625 best objective, so candidate pool dominates selection rule at this budget.
+2. **TPE collapsed to the all-off recipe in 8 of 12 rounds** in the no-prior arm. With nine encoded
+   dimensions, most constant at any step, and too few observations, the good/bad KDE ratio favours the
+   safest point (`objective = 0`). This is a property of this minimal implementation and a 12-round budget,
+   not a general verdict on TPE.
 3. **One split, one model family, one budget.** The cluster-level d3 probe reproduces the earlier
    far-cluster result (+1.525 spreads against −0.957 for near clusters), but repeating on a second scaffold
-   partition is required before claiming that an audit-grounded prior beats generic search.
+   partition is required before any proposer ranking enters the report.
 
 ![Objective by proposal step](figures/proposer-budget-curves.png)
 
@@ -477,7 +483,7 @@ Nine papers in `step01/reference/` are tracked. The scaffold-split study motivat
 8. In `07-Split-Strategy-Comparison.ipynb`, run all cells from top to bottom to reproduce the split comparison; it writes `split_artifacts/`. This notebook needs `umap-learn` and about 12 minutes on 8 cores. The scaffold and cluster groupings are recomputed rather than read from disk, so it has no dependency on steps 5 to 7 beyond the training table.
 9. In `08-Data-Addition-Experiment.ipynb`, run all cells from top to bottom to reproduce the data-addition experiment; it reads `split_artifacts/split_indices.npz` from step 8 and writes `addition_artifacts/`. It needs about 23 minutes on 8 cores, most of it in the threshold sweep in section 7.
 10. In `09-Reweighting-Experiment.ipynb`, run all cells from top to bottom to reproduce the reweighting experiment; it reads `split_artifacts/split_indices.npz` and `split_artifacts/umap_cluster_id.npy` from step 9 and writes `reweight_artifacts/`. It needs about 38 minutes on 8 cores for 20 rounds × 5 forest seeds, most of it in the FFV share grid.
-11. In `10-Proposer-Comparison.ipynb`, run all cells from top to bottom to reproduce the proposer comparison; it reads `split_artifacts/split_indices.npz`, `split_artifacts/umap_cluster_id.npy` and the frozen `r = 0` baselines written by step 10, and writes `proposer_artifacts/` plus `figures/proposer-budget-curves.png`. It needs about 28 minutes on 8 cores for 12 proposals × 3 proposers × 5 forest seeds, with caching across repeated `(target, share, mode)` cells. No API key or optuna is required.
+11. In `10-Proposer-Comparison.ipynb`, run all cells from top to bottom to reproduce the five-arm proposer comparison (LLM / Random+prior / TPE+prior / Random / TPE); it reads `split_artifacts/split_indices.npz`, `split_artifacts/umap_cluster_id.npy` and the frozen `r = 0` baselines written by step 10, and writes `proposer_artifacts/` plus `figures/proposer-budget-curves.png`. It needs about 32 minutes on 8 cores for 12 proposals × 5 arms × 5 forest seeds, with caching across repeated `(target, share, mode)` cells. No API key or optuna is required.
 12. In `11-DoReMi-Reweighting.ipynb`, run all cells from top to bottom to reproduce the adaptive reweighting loop; it reads `split_artifacts/split_indices.npz` and `split_artifacts/umap_cluster_id.npy` from step 8 and writes `dorami_artifacts/` plus `figures/dorami-weights.png`. It needs about 31 minutes on 8 cores for 20 rounds of proxy fits plus 5-seed formal evaluations at rounds 0 and 20.
 13. In `12-Reweighting-Rule-Comparison.ipynb`, run all cells from top to bottom to reproduce the four-rule comparison over 20 weight updates; it uses the frozen notebook 07 split, cluster IDs and baseline fingerprint configuration, excluding the union of all five outer validation sets from proxy fitting and signal calculation. It writes `step01/reweight_rule_artifacts/updates20/` and `figures/reweight-rule-weights-updates20.png`. It needs about 70 minutes on 8 cores.
 

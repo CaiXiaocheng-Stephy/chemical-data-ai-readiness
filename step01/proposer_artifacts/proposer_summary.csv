@@ -1,0 +1,6 @@
+proposer,prior,best_objective,mean_objective,last_objective,best_recipe_mean_R2,best_step
+LLM,shared,9.625,3.404,5.599,0.557,1
+Random,none,9.625,2.01,0.0,0.557,6
+Random+prior,shared,9.625,3.651,1.525,0.557,3
+TPE,none,6.589,1.136,0.0,0.411,6
+TPE+prior,shared,9.625,0.855,-0.957,0.557,3
