@@ -1,0 +1,21 @@
+{
+  "notebook": "13-Multifold-Data-Addition",
+  "split_source": "multifold_artifacts/scaffold_5fold_indices.npz (single saved partition)",
+  "shared_module": "src/polymer_common.py",
+  "n_folds": 5,
+  "seeds_model": [
+    42,
+    7,
+    2024,
+    13,
+    99
+  ],
+  "rf_params": {
+    "n_estimators": 100,
+    "n_jobs": -1,
+    "random_state": 42
+  },
+  "d3_threshold": 0.6,
+  "sigma_definition": "base (train) 5-seed std of R2 and RMSE on the same fold",
+  "primary_readout": "delta_R2, delta_RMSE, sigma multiples, and positive-gain fold counts"
+}

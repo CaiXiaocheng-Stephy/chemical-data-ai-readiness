@@ -42,12 +42,12 @@ The four steps below are the supervisor's definition of the project. They are re
 
 | Supervisor's step | Status | Evidence in this repository |
 |---|---|---|
-| Step 01 — Open Polymer Challenge: five properties, missingness, SMILES, splits; classical + simple deep-learning baseline; data audit; first controlled data-processing contrast; 5–8 page memo (6–8 weeks) | **In progress** | Notebooks 01–08, `docs/dataset1-conversion-log.md`; neural baseline and memo outstanding |
+| Step 01 — Open Polymer Challenge: five properties, missingness, SMILES, splits; classical + simple deep-learning baseline; data audit; first controlled data-processing contrast; 5–8 page memo (6–8 weeks) | **In progress** | Notebooks 01–14, `src/polymer_common.py`, `docs/dataset1-conversion-log.md`; 5-fold scaffold CV complete (13–14); neural baseline and memo outstanding |
 | Step 02 — Operational criteria for AI readiness and harm to scientific judgment (4–6 weeks) | Not yet started | `Scope and Non-Claims` below is a draft, not the specified ex-ante standard |
 | Step 03 — Quantify impact on an experimental or literature dataset (4–5 months) | Not yet started | Open Polymer is the method control, not the sole dataset |
 | Step 04 — Write-up and delivery (2–3 months) | Not yet started | — |
 
-Supporting results already completed inside Step 01: cross-source consistency (notebook 06), split-strategy comparison (notebook 07), data-addition experiment (notebook 08), share/reweighting experiments (notebooks 09–11), and the dataset 1 conversion log (integration on hold). The second supervisor-requested method — an online LLM optimiser receiving validation MAE over 20–30 rounds — is not yet implemented.
+Supporting results already completed inside Step 01: cross-source consistency (notebook 06), split-strategy comparison (notebook 07), data-addition experiment (notebook 08, single fold), share/reweighting experiments (notebooks 09–12, single fold), 5-fold scaffold data-addition and coverage analysis (notebooks 13–14, primary multi-fold readout), and the dataset 1 conversion log (integration on hold). The online LLM and reweighting extensions are paused per supervisor instruction.
 
 ## Step 01 Notebooks
 
@@ -65,6 +65,10 @@ Supporting results already completed inside Step 01: cross-source consistency (n
 | [`10-Proposer-Comparison.ipynb`](step01/10-Proposer-Comparison.ipynb) | Compares an offline LLM proposer, fixed-seed random search and a minimal TPE search on the same 12-recipe budget, plus two fair prior-sharing arms (`Random+prior`, `TPE+prior`) that receive the same 12 audit-derived recipes; validation RMSE on the frozen scaffold fold as objective |
 | [`11-DoReMi-Reweighting.ipynb`](step01/11-DoReMi-Reweighting.ipynb) | Implements the error-driven feedback loop: four source weights (`train`, `d1`, `d3`, `d4`) and 14 cluster weights are updated from measured validation errors over 20 rounds, with 5-seed formal evaluation at rounds 0 and 20 |
 | [`12-Reweighting-Rule-Comparison.ipynb`](step01/12-Reweighting-Rule-Comparison.ipynb) | Compares four source-weight update rules over 20 updates, with the union of all five outer validation sets excluded from proxy fitting and a scaffold-grouped inner signal holdout (signals), the frozen outer validation fold for formal 5-seed reporting only, uniform `eta = 0.5`, block weights fixed at 1, plus the notebook 09 fixed recipe as baseline |
+| [`13-Multifold-Data-Addition.ipynb`](step01/13-Multifold-Data-Addition.ipynb) | Repeats the notebook 08 addition experiment on the single saved 5-fold scaffold partition (14 blocks, each validating exactly once, 5 forest seeds per fold); outputs per-fold and summary tables with ΔR², ΔRMSE, sigma multiples and positive-gain fold counts |
+| [`14-Coverage-Analysis.ipynb`](step01/14-Coverage-Analysis.ipynb) | Computes per-fold coverage (validation FFV rows to dataset 4 max Tanimoto) and fold-retrained 06 probe ratios, with scatter plots and correlations against FFV ΔR² |
+
+Notebooks 07–12 are the frozen single-fold record: a header note in each points to notebooks 13–14 for the primary multi-fold conclusion, and every previously reported number remains reproducible without re-running them. Shared split, feature, leakage-guard and evaluation code now lives in [`src/polymer_common.py`](src/polymer_common.py), which notebooks 13–14 and the later deep-learning baseline call.
 
 Notebooks 04 and 05 form a reproducible train-then-predict sequence. Notebook 04 trains one model per target on rows with observed labels and saves the fitted models, configuration, and validation metrics locally. Notebook 05 loads those frozen artifacts and produces both long- and wide-format predictions. Notebook 06 consumes the same frozen artifacts without retraining: it pairs train with dataset 1 on canonical SMILES to test label provenance, probes supplementary sources with the frozen models to measure cross-source consistency, and audits structural overlap between all sources. A written summary of the initial audit is available in [`docs/step01-data-audit.md`](docs/step01-data-audit.md). The revised audit findings and recommendations are available in [`2026.12.07-Audit Findings and Recommendations - Revised.pdf`](step01/2026.12.07-Audit%20Findings%20and%20Recommendations%20-%20Revised.pdf).
 
@@ -119,7 +123,11 @@ Scaffold degeneracy was 0.3% (22 rows with three or fewer heavy atoms or an empt
 
 Notebook 07 is the first result in this repository that changes the interpretation of an earlier one: the baseline numbers in the section above should be read as the random-split case, not as an estimate of generalization.
 
-## Data-Addition Experiment
+## Data-Addition Experiment (single fold, appendix)
+
+> **Single-fold record.** This section reproduces notebook 08 on the frozen notebook 07 scaffold fold.
+> The primary multi-fold readout is in [Multifold Data Addition and Coverage](#multifold-data-addition-and-coverage-notebooks-1314) below;
+> the single-fold conclusion "dataset 4 is adopted" is conditional on that validation region.
 
 Notebook 06 showed that the supplementary sources behave very differently when probed by a frozen main-table model: dataset 4 tracks the reference at 0.97× MAE, dataset 1 at 0.83×, and dataset 3 at 1.32×. Notebook 08 turns that diagnostic into a decision by actually adding each source to training.
 
@@ -147,6 +155,46 @@ Four things are worth stating.
 One caveat governs the magnitudes. The single-cell seed spread on `Tg` is 0.006 to 0.016, which is the same size as the dataset 3 effect. The sign of that effect is stable across six configurations and is corroborated by two independent divergence measures, so it is reported as a directional result rather than a measured quantity. The dataset 4 gain is far outside seed noise and is not subject to this caveat.
 
 A control confirms the pipeline: the notebook's `train` rows reproduce notebook 07's scaffold column to four decimals when 07's single-seed configuration is used, so the small offsets between the two notebooks are a seed-policy difference (07 fits once at seed 42; 08 averages five seeds) and not a divergence in the feature or model path.
+
+## Multifold Data Addition and Coverage (notebooks 13–14)
+
+The second-scaffold replication of notebook 10 showed that whether dataset 4 helps FFV depends on which validation region is held out. The primary data-addition readout therefore moves to a **5-fold scaffold CV**, with one saved partition read by all downstream experiments:
+
+- `step01/multifold_artifacts/scaffold_5fold_indices.npz` — the 14 scaffold blocks from notebook 07 distributed 3/3/3/3/2 across 5 folds, so **each block validates exactly once** and every one of the 7,973 rows validates exactly once. Fold validation shares are 19.7–20.6%, and FFV p95 train–validation Tanimoto is 0.715–0.807 (single-fold scaffold: 0.772).
+- Sparse targets still yield small validation label counts in some folds (e.g. `Tc` 20, `Density` 26, `Rg` 26 in fold 1), reported as-is in `multifold_partition_diagnostics.csv`; the `MIN_VAL_N = 50` rule from notebook 07 is not enforced here so that "each block validates exactly once" is preserved.
+- All experiments call `src/polymer_common.py` for features, split loading, leakage guards and 5-seed random-forest evaluation. Split, feature and evaluation code is not copied between notebooks.
+
+### Per-source summary across 5 folds (5 forest seeds per fold)
+
+`delta_R2` / `delta_RMSE` are means over the 5 folds against that fold's `train` baseline; `pos folds` counts folds with a positive gain; `sigma_mult` divides the mean delta by the mean 5-seed baseline standard deviation (R² for `sigma_mult_R2`, RMSE for `sigma_mult_RMSE`, positive = improvement). Full per-fold rows are in `multifold_fold_table.csv`.
+
+| Target | Version | ΔR² mean ± std | ΔR² > 0 folds | ΔRMSE mean | sigma_mult_R2 | sigma_mult_RMSE |
+|---|---|---:|---:|---:|---:|---:|
+| `FFV` | + d4 | **+0.0962 ± 0.0825** | 4/5 | −0.001657 | **6.99** | 7.83 |
+| `FFV` | + d1+d4 | +0.0962 ± 0.0825 | 4/5 | −0.001657 | 6.99 | 7.83 |
+| `Tg` | + d3 (all) | +0.0242 ± 0.0547 | 3/5 | −2.4706 | 1.80 | 2.99 |
+| `Tg` | + d3 (filtered) | +0.0041 ± 0.0088 | 4/5 | −0.4091 | 0.31 | 0.50 |
+| `Tc` | + d1 | +0.0117 ± 0.1085 | 2/5 | −0.000823 | 1.09 | 1.26 |
+
+`+d1+d4` reproduces `+d4` to 1e-14 (d1 carries `Tc` only), as a determinism control. The single-fold 08 result for d4 (+0.1865 R²) is an upper-end fold, not a stable average; the 5-fold mean is about half that size and one fold is negative.
+
+### Coverage and per-fold probe ratios
+
+For each fold, coverage is the mean over FFV-labelled validation rows of the maximum Tanimoto similarity to the full `d4` source table; the admitted-only version after the leakage guard is nearly identical (`multifold_coverage_fold_table.csv`). Notebook 06's probe ratio is recomputed per fold by fitting a train-only random forest on that fold's training rows and dividing source probe MAE by that fold's train-internal validation MAE — so these ratios are **not** notebook 06's frozen-model constants (0.829 / 1.319 / 0.969).
+
+| Fold | Coverage (val→d4) | probe ratio d4 | probe ratio d1 | probe ratio d3 | FFV ΔR² (+d4) |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 0.5152 | 0.7190 | 0.7400 | 1.0121 | +0.1363 |
+| 2 | 0.5000 | 0.6344 | 0.6713 | 1.2382 | +0.1985 |
+| 3 | **0.3702** | **0.4148** | 0.9570 | 1.0577 | **−0.0163** |
+| 4 | 0.5245 | 0.6175 | 0.4566 | 0.6387 | +0.1479 |
+| 5 | 0.4798 | 0.6029 | 0.8242 | 1.0403 | +0.0148 |
+
+Correlation with FFV ΔR² (n = 5, descriptive only): coverage Pearson r = **0.786** (Spearman ρ = 0.700, p = 0.115), d4 probe ratio Pearson r = **0.723** (ρ = 0.700, p = 0.168). Fold 3 is the lowest-coverage fold and the only one where adding d4 hurts FFV, consistent with the supervisor's reading that d4's effect depends on where the validation region sits.
+
+![Coverage and d4 probe ratio vs FFV delta R2](figures/multifold-coverage-vs-ffv.png)
+
+**Reporting boundary.** The 5-fold partition scheme (14 blocks → 5 groups), the fold-retrained probe ratio and the relaxed `MIN_VAL_N` are the recommended defaults pending supervisor confirmation of the three questions sent on 2026-12-25. Notebooks 07–12 remain untouched as the single-fold record.
 
 ## Reweighting Experiment
 
@@ -421,12 +469,16 @@ These observations are descriptive. They do not establish causality or model per
 │   ├── d3-threshold-sensitivity.png
 │   ├── dorami-weights.png
 │   ├── proposer-budget-curves.png
+│   ├── proposer-second-split.png
+│   ├── multifold-coverage-vs-ffv.png
 │   ├── reweight-cells.png
 │   ├── reweight-loss-vs-r.png
+│   ├── reweight-rule-weights-updates20.png
 │   ├── split-r2-comparison.png
 │   └── step01-target-availability.png
 ├── src/
-│   └── make_step01_figure.py
+│   ├── make_step01_figure.py
+│   └── polymer_common.py
 ├── step01/
 │   ├── 01-Dataset Overview.ipynb
 │   ├── 02-Classical Baseline.ipynb
@@ -440,6 +492,19 @@ These observations are descriptive. They do not establish causality or model per
 │   ├── 10-Proposer-Comparison.ipynb
 │   ├── 11-DoReMi-Reweighting.ipynb
 │   ├── 12-Reweighting-Rule-Comparison.ipynb
+│   ├── 13-Multifold-Data-Addition.ipynb
+│   ├── 14-Coverage-Analysis.ipynb
+│   ├── multifold_artifacts/
+│   │   ├── scaffold_5fold_indices.npz
+│   │   ├── multifold_fold_table.csv
+│   │   ├── multifold_summary_table.csv
+│   │   ├── multifold_partition_diagnostics.csv
+│   │   ├── multifold_leakage_diagnostics.csv
+│   │   ├── multifold_guard_audit.csv
+│   │   ├── multifold_runs_raw.csv
+│   │   ├── multifold_notes.json
+│   │   ├── multifold_coverage_fold_table.csv
+│   │   └── multifold_coverage_correlation.csv
 │   ├── reference/
 │   │   ├── A Decision-Theoretic Generalization of On-Line Learning and an Application to Boosting.pdf
 │   │   ├── Combining IC50 or Ki Values from Different Sources Is a Source of Significant Noise.pdf
@@ -459,7 +524,7 @@ These observations are descriptive. They do not establish causality or model per
 
 Empty future-stage directories are not tracked by Git until they contain work.
 
-Notebook 04 creates `step01/baseline_artifacts/` locally, including the fitted model bundle and prediction tables. Notebook 06 creates `step01/cross_source_artifacts/` with the consistency tables. Notebook 07 creates `step01/split_artifacts/` with the comparison tables and the saved split indices. Notebook 08 creates `step01/addition_artifacts/` and reads the split indices written by 07. Notebook 09 creates `step01/reweight_artifacts/` and reads the split indices and cluster ids written by 07. Notebook 10 creates `step01/proposer_artifacts/` and reads the frozen `r = 0` baselines written by 09. Notebook 11 creates `step01/dorami_artifacts/` and reads the split indices and cluster ids written by 07. All seven artifact directories are excluded from version control.
+Notebook 04 creates `step01/baseline_artifacts/` locally, including the fitted model bundle and prediction tables. Notebook 06 creates `step01/cross_source_artifacts/` with the consistency tables. Notebook 07 creates `step01/split_artifacts/` with the comparison tables and the saved split indices. Notebook 08 creates `step01/addition_artifacts/` and reads the split indices written by 07. Notebook 09 creates `step01/reweight_artifacts/` and reads the split indices and cluster ids written by 07. Notebook 10 creates `step01/proposer_artifacts/` and reads the frozen `r = 0` baselines written by 09. Notebook 11 creates `step01/dorami_artifacts/` and reads the split indices and cluster ids written by 07. These seven directories are excluded from version control. By contrast, `step01/multifold_artifacts/` is tracked: it holds the single authoritative 5-fold partition (`scaffold_5fold_indices.npz`) and the per-fold/summary tables and coverage outputs that notebooks 13–14 and the later deep-learning baseline depend on.
 
 Nine papers in `step01/reference/` are tracked. The scaffold-split study motivates notebook 07, the duplicate-measurement method is reused in notebook 06, the consistency framework underpins the dataset 1 conversion log, and the next two underpin notebooks 08–10. The last two underpin notebook 11, with the Boosting paper supplying the multiplicative-update lineage. Written summaries are stored alongside the notebooks:
 - [`Guo et al. (2024) Scaffold Splits Overestimate Virtual Screening Performance-论文总结与复用方法.docx`](step01/Guo%20et%20al.%20(2024)%20Scaffold%20Splits%20Overestimate%20Virtual%20Screening%20Performance-%E8%AE%BA%E6%96%87%E6%80%BB%E7%BB%93%E4%B8%8E%E5%A4%8D%E7%94%A8%E6%96%B9%E6%B3%95.docx) — nine sections: literature context, core claim, experimental design, results, author conclusions, six reusable methods, five parts that do not transfer, next steps, references. The section on fingerprint width matters for notebook 07: the paper uses 256-bit fingerprints while this project uses 2,048 bits, so the leakage diagnostic here reports a lower maximum Tanimoto for the same structural overlap. A lower p95 is therefore not evidence of a cleaner split.
@@ -511,16 +576,26 @@ Nine papers in `step01/reference/` are tracked. The scaffold-split study motivat
 11. In `10-Proposer-Comparison.ipynb`, run all cells from top to bottom to reproduce the five-arm proposer comparison (LLM / Random+prior / TPE+prior / Random / TPE) on fold 1 and its second-scaffold replication in Section 10; it reads `split_artifacts/split_indices.npz`, `split_artifacts/umap_cluster_id.npy` and the frozen `r = 0` baselines written by step 10, and writes `proposer_artifacts/` plus `figures/proposer-budget-curves.png` and `figures/proposer-second-split.png`. Section 10 rebuilds the 07 distance matrix and scaffold blocks, derives a non-overlapping second fold, refits its own 5-seed `r = 0` baselines and reruns the same five arms; allow roughly 60–70 minutes on 8 cores for both folds combined, with caching across repeated `(target, share, mode)` cells. No API key or optuna is required.
 12. In `11-DoReMi-Reweighting.ipynb`, run all cells from top to bottom to reproduce the adaptive reweighting loop; it reads `split_artifacts/split_indices.npz` and `split_artifacts/umap_cluster_id.npy` from step 8 and writes `dorami_artifacts/` plus `figures/dorami-weights.png`. It needs about 31 minutes on 8 cores for 20 rounds of proxy fits plus 5-seed formal evaluations at rounds 0 and 20.
 13. In `12-Reweighting-Rule-Comparison.ipynb`, run all cells from top to bottom to reproduce the four-rule comparison over 20 weight updates; it uses the frozen notebook 07 split, cluster IDs and baseline fingerprint configuration, excluding the union of all five outer validation sets from proxy fitting and signal calculation. It writes `step01/reweight_rule_artifacts/updates20/` and `figures/reweight-rule-weights-updates20.png`. It needs about 70 minutes on 8 cores.
+14. The authoritative 5-fold partition is already committed at `step01/multifold_artifacts/scaffold_5fold_indices.npz`; to regenerate it deterministically from the 07 scaffold blocks, run in `step01`:
+    ```python
+    import sys; sys.path.insert(0, "../src")
+    import polymer_common as pc
+    ds = pc.load_dataset(with_distance=True, dist_cache=pc.SPLIT_DIR / "_jaccard_dist_cache.npy")
+    pc.make_fold_artifact(ds, ds._dist)
+    ```
+    The distance matrix build plus block merge takes about 11 minutes on this machine.
+15. In `13-Multifold-Data-Addition.ipynb`, run all cells to reproduce the 5-fold × 5-seed addition tables; it reads the saved partition and `src/polymer_common.py`, and writes `multifold_fold_table.csv`, `multifold_summary_table.csv` and diagnostics. Allow roughly 80–90 minutes on this machine for 250 random-forest fits (5 folds × 10 versions × 5 seeds).
+16. In `14-Coverage-Analysis.ipynb`, run all cells to reproduce the coverage and per-fold probe tables, scatter plots and correlations; it reads the saved partition and `multifold_fold_table.csv`, and writes `multifold_coverage_fold_table.csv`, `multifold_coverage_correlation.csv` and `figures/multifold-coverage-vs-ffv.png` (~6 minutes).
 
 The notebooks use the current `step01` working directory and do not depend on a machine-specific absolute path.
 
 ## Outstanding Work
 
 Step 01:
-1. Introduce one neural baseline without making model complexity the main contribution.
-2. Write the 5–8 page memo: which data problems were found, which processing raised scores, which processing may be harmful.
+1. Introduce one neural baseline on the same saved 5-fold scaffold partition, without making model complexity the main contribution.
+2. Write the 5–8 page memo: which data problems were found, which processing raised scores, which processing may be harmful. Report the 5-fold results as the primary numbers and place single-fold results in the appendix.
 3. Verify the dataset 1 legacy simulation metadata and the canonical-key mapping before deciding whether the 129 novel structures may become training labels (conversion log, §6).
-4. Add block rotation to the grouped splits so each grouped column carries a mean and a standard deviation, and the ordering of scaffold, cluster and umap can be tested rather than assumed.
+4. ~~Add block rotation to the grouped splits so each grouped column carries a mean and a standard deviation~~ — superseded by the 5-fold scaffold CV in notebooks 13–14 (each of the 14 blocks validates exactly once, with 5 forest seeds per fold).
 5. Evaluate whether apparent score gains are scientifically defensible.
 
 Step 02:
@@ -529,7 +604,7 @@ Step 02:
 Step 03:
 7. Select a public experimental or literature-derived dataset with source or condition differences, a suitable size, and a clear downstream task. Open Polymer remains the method control.
 
-Completed in Step 01: SMILES validation and canonicalization (notebooks 03 and 06), missingness and cross-source conflicts (notebooks 03 and 06), and the first controlled contrast where only the data version changes (notebook 08).
+Completed in Step 01: SMILES validation and canonicalization (notebooks 03 and 06), missingness and cross-source conflicts (notebooks 03 and 06), the first controlled contrast where only the data version changes (notebook 08, single fold), and its 5-fold replication plus coverage analysis (notebooks 13–14).
 
 ## Scope and Non-Claims
 
@@ -541,6 +616,7 @@ This repository demonstrates data understanding, auditing, and an initial intern
 - The three-row public test table is used only to verify the prediction workflow, not to estimate generalization.
 - The repository is a work in progress, not a complete thesis contribution.
 - The project does not yet establish which preprocessing choices improve real chemical predictions.
+- Notebooks 07–12 report single-fold results and are kept unchanged so that previously reported numbers remain reproducible. Primary conclusions now come from the 5-fold scaffold CV in notebooks 13–14; single-fold numbers belong in the appendix. Second-scaffold replication of notebook 10 failed 3 of 4 pre-registered checks, so its fold-1 findings are not carried into the report.
 
 ## AI Use
 

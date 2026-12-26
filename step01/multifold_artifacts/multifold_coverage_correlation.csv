@@ -1,0 +1,6 @@
+x,label,n,pearson_r,pearson_p,spearman_rho,spearman_p
+coverage_d4_all_mean,"Coverage (val -> d4 max Tanimoto, mean)",5,0.7855649719085496,0.11528957145210074,0.7,0.1881204043741873
+coverage_d4_admitted_mean,"Coverage (val -> admitted d4, mean)",5,0.7839531134741687,0.1165615768349694,0.7,0.1881204043741873
+probe_ratio_d4,d4 probe ratio (fold-retrained),5,0.7227490206700538,0.1677652546618498,0.7,0.1881204043741873
+probe_ratio_d1,d1 probe ratio (fold-retrained),5,-0.7709201938588814,0.12699810569351347,-0.8999999999999998,0.03738607346849874
+probe_ratio_d3,d3 probe ratio (fold-retrained),5,-0.044519783772212294,0.9433343811843675,0.0,1.0
